@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Treadmill Remote</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0e13">
+<style>
+  :root {
+    --bg: #0b0e13;
+    --panel: #121821;
+    --panel-2: #18212d;
+    --line: #263243;
+    --text: #e8edf3;
+    --muted: #8b98a9;
+    --btn: #1f2b3a;
+    --btn-hi: #2a3b50;
+    --accent: #3fb6a8;
+    --good: #35c46a;
+    --warn: #f2b134;
+    --bad: #e5322d;
+    --stop: #d70015;
+    --stop-hi: #ff1f33;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+    overflow: hidden; overscroll-behavior: none;
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ---------- top bar ---------- */
+  .top {
+    flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .pill {
+    padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 18px;
+    background: #2b3544; color: var(--text); min-height: 48px; display: flex; align-items: center;
+  }
+  .pill.connecting { background: #5a4510; color: #ffe29a; }
+  .pill.ready { background: #11471f; color: #9bf0b3; }
+  .pill.lost { background: #6b1512; color: #ffb4b0; }
+  .spacer { flex: 1; }
+  .tag { color: var(--muted); font-size: 14px; }
+  .tbtn {
+    min-height: 80px; padding: 0 24px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--btn); font-weight: 700; font-size: 18px;
+  }
+  .tbtn.primary { background: #0d6b61; border-color: #14a595; }
+  .tbtn[aria-pressed="true"] { background: #4b3a10; border-color: var(--warn); color: #ffe29a; }
+
+  /* ---------- scroll area ---------- */
+  #scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px 18px; }
+
+  .banner {
+    background: #5b1210; border: 2px solid var(--bad); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  }
+  .banner[hidden] { display: none; }
+  .banner .msg { flex: 1 1 320px; font-size: 20px; font-weight: 700; }
+  .banner .msg small { display: block; font-weight: 400; font-size: 15px; opacity: .9; margin-top: 4px; }
+  .banner button { min-height: 80px; padding: 0 26px; border-radius: 12px; border: 0; font-size: 22px; font-weight: 800; background: #fff; color: #5b1210; }
+  .banner.nodata { background: #4a3b0c; border-color: var(--warn); }
+  .banner.nodata button { color: #4a3b0c; }
+
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px 14px; }
+  .lbl { color: var(--muted); font-weight: 700; letter-spacing: .08em; font-size: 16px; text-transform: uppercase; }
+  .readout {
+    font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1;
+    font-size: clamp(76px, 19vh, 190px); margin: 4px 0 2px; color: #fff;
+  }
+  .readout .u { font-size: .28em; color: var(--muted); font-weight: 700; margin-left: .15em; }
+  .readout.stale { color: #5d6877; }
+  .sub { min-height: 24px; color: var(--accent); font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+
+  .row { display: grid; gap: 10px; margin-top: 10px; }
+  .row.c4 { grid-template-columns: repeat(4, 1fr); }
+  .row.c3 { grid-template-columns: repeat(3, 1fr); }
+  .btn {
+    min-height: 88px; border-radius: 16px; border: 1px solid var(--line);
+    background: var(--btn); font-size: 28px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; padding: 6px;
+  }
+  .btn:active { background: var(--btn-hi); transform: scale(.98); }
+  .btn.minus { border-color: #5a3a3a; }
+  .btn.plus { border-color: #2d5a45; }
+  .btn.preset { background: #14313a; border-color: #1f5c68; font-size: 30px; flex-direction: column; gap: 4px; }
+  .btn.preset small { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .btn.preset:active { background: #1c4752; }
+
+  /* ---------- debug ---------- */
+  details#dbg { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  details#dbg > summary { padding: 18px 16px; font-weight: 700; font-size: 18px; min-height: 64px; cursor: pointer; }
+  .dbgbody { padding: 0 14px 14px; -webkit-user-select: text; user-select: text; }
+  .dbgrow { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
+  .dbgrow label { color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+  select, input[type=number] {
+    min-height: 56px; border-radius: 10px; border: 1px solid var(--line); background: var(--btn);
+    color: var(--text); font-size: 17px; padding: 0 10px;
+  }
+  .dbgbtn { min-height: 56px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--line); background: var(--btn); font-weight: 700; font-size: 17px; }
+  #raw { font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--accent); margin: 6px 0; }
+  #logbox {
+    background: #070a0e; border: 1px solid var(--line); border-radius: 10px; padding: 10px; height: 300px; overflow: auto;
+    font: 12.5px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; color: #c9d4e0;
+  }
+  .l-TX { color: #7cc4ff; } .l-RX { color: #9be7a5; } .l-EVT { color: #c9d4e0; } .l-ERR { color: #ff8b85; } .l-WARN { color: #f2b134; }
+  .warn { color: var(--warn); font-size: 14px; }
+
+  /* ---------- STOP ---------- */
+  .stopbar {
+    flex: none; padding: 8px 14px; padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #btnStop {
+    width: 100%; height: clamp(104px, 17vh, 160px); border: 0; border-radius: 18px;
+    background: var(--stop); color: #fff; font-size: clamp(54px, 10vh, 92px); font-weight: 900; letter-spacing: .14em;
+    box-shadow: 0 0 0 4px #fff3 inset;
+  }
+  #btnStop:active { background: var(--stop-hi); transform: scale(.995); }
+  #btnStop small { display: block; font-size: 16px; letter-spacing: .02em; font-weight: 600; opacity: .9; }
+
+  #toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(clamp(104px, 17vh, 160px) + 36px + env(safe-area-inset-bottom));
+    background: #000d; color: #fff; padding: 14px 22px; border-radius: 12px; font-size: 20px; font-weight: 600;
+    max-width: 90vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 10;
+    border: 1px solid #fff3;
+  }
+  #toast.show { opacity: 1; }
+  #toast.bad { background: #6b1512ee; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div id="pill" class="pill">Disconnected</div>
+  <button id="btnConnect" class="tbtn primary">Connect</button>
+  <button id="btnAll" class="tbtn" aria-pressed="false" title="Use if the normal Connect finds no device">Show all devices: OFF</button>
+  <div class="spacer"></div>
+  <div id="wake" class="tag">Screen: –</div>
+</header>
+
+<div id="scroll">
+  <div id="banner" class="banner" hidden>
+    <div class="msg" id="bannerMsg"></div>
+    <button id="btnReconnect">Reconnect</button>
+    <button id="btnRepick">Pick device</button>
+  </div>
+
+  <main>
+    <section class="panel" id="pSpeed">
+      <div class="lbl">Speed</div>
+      <div id="speedVal" class="readout stale">--<span class="u">mph</span></div>
+      <div id="speedSub" class="sub"></div>
+      <div class="row c4">
+        <button class="btn minus" data-spd="-0.5">−0.5</button>
+        <button class="btn minus" data-spd="-0.1">−0.1</button>
+        <button class="btn plus"  data-spd="0.1">+0.1</button>
+        <button class="btn plus"  data-spd="0.5">+0.5</button>
+      </div>
+      <div class="row c3">
+        <button class="btn preset" data-spd-set="3.0">3.0<small>Walk</small></button>
+        <button class="btn preset" data-spd-set="5.0">5.0<small>Jog</small></button>
+        <button class="btn preset" data-spd-set="6.5">6.5<small>Run</small></button>
+      </div>
+    </section>
+
+    <section class="panel" id="pIncl">
+      <div class="lbl">Incline</div>
+      <div id="inclVal" class="readout stale">--<span class="u">%</span></div>
+      <div id="inclSub" class="sub"></div>
+      <div class="row c4">
+        <button class="btn minus" data-inc="-1">−1</button>
+        <button class="btn minus" data-inc="-0.5">−0.5</button>
+        <button class="btn plus"  data-inc="0.5">+0.5</button>
+        <button class="btn plus"  data-inc="1">+1</button>
+      </div>
+      <div class="row c3">
+        <button class="btn preset" data-inc-set="0">0%<small>Flat</small></button>
+        <button class="btn preset" data-inc-set="3">3%<small>Easy</small></button>
+        <button class="btn preset" data-inc-set="6">6%<small>Hill</small></button>
+      </div>
+    </section>
+  </main>
+
+  <details id="dbg">
+    <summary>Debug panel (packet log, settings)</summary>
+    <div class="dbgbody">
+      <div class="dbgrow">
+        <label>Protocol profile (qz)
+          <select id="cfgProfile">
+            <option value="v81">T6.5S v81 (qz “NordicTrack T6.5S”)</option>
+            <option value="v83">T6.5S v83</option>
+            <option value="v81miles">T6.5S v81 Miles</option>
+          </select>
+        </label>
+        <label>Checksum
+          <select id="cfgChecksum">
+            <option value="full">Sum of bytes 6–13 (verified vs init packets)</option>
+            <option value="qz">qz T6.5S formula (lo + 0x12)</option>
+          </select>
+        </label>
+        <label>Speed unit on the wire
+          <select id="cfgWire">
+            <option value="kmh">km/h ×100 (qz)</option>
+            <option value="mph">mph ×100</option>
+          </select>
+        </label>
+        <label>Init gap (ms)
+          <input id="cfgInitDelay" type="number" min="0" max="2000" step="50" style="width:110px">
+        </label>
+      </div>
+      <div class="dbgrow">
+        <button id="cfgAllowZero" class="dbgbtn" aria-pressed="false">Allow speed commands while belt reads 0: OFF</button>
+      </div>
+      <div class="warn">Profile, checksum and unit changes apply on the next connect. The “belt reads 0” override can start a stopped belt: leave it OFF unless you know why you need it.</div>
+      <div id="raw">raw: –</div>
+      <div class="dbgrow">
+        <button id="btnCopy" class="dbgbtn">Copy Log</button>
+        <button id="btnClear" class="dbgbtn">Clear</button>
+        <button id="btnPoll" class="dbgbtn" aria-pressed="true">Poll packets in view: ON</button>
+        <span id="logCount" class="tag"></span>
+      </div>
+      <div id="logbox"></div>
+    </div>
+  </details>
+</div>
+
+<div class="stopbar">
+  <button id="btnStop">STOP<small>sets speed to 0 • the physical safety key is your real emergency stop</small></button>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+ *  Protocol constants — extracted programmatically from
+ *  qdomyos-zwift src/devices/proformtreadmill/proformtreadmill.cpp
+ *  (T6.5S profiles: btinit() branches and update() poll block)
+ * ===================================================================== */
+const SVC = '00001533-1412-efde-1523-785feabcd123';
+const CH_WRITE = '00001534-1412-efde-1523-785feabcd123';
+const CH_NOTIFY = '00001535-1412-efde-1523-785feabcd123';
+
+const PROTO = {
+  v81: [
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 81 87 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 80 88 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 88 90 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 82 00 00 8a 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 84 00 00 8c 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 95 9b 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 2c 04",
+    "00 12 02 04 02 28 04 28 90 07 01 ce c4 b0 aa a2 a8 94 96 96",
+    "01 12 ac a8 a2 ba d0 dc ce fe 14 00 3a 52 78 64 86 a6 fc 18",
+    "ff 08 32 4a a0 88 02 00 00 44 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 19 03",
+    "00 12 02 04 02 15 04 15 02 00 0f 00 10 00 d8 1c 48 00 00 e0",
+    "ff 07 00 00 00 10 00 08 6e 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 17 03",
+    "00 12 02 04 02 13 04 13 02 0c 00 00 00 00 00 00 00 00 00 00",
+    "ff 05 00 80 00 00 a5 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  ],
+  v83: [
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 81 87 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 80 88 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 88 90 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 82 00 00 8a 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 84 00 00 8c 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 95 9b 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 2c 04",
+    "00 12 02 04 02 28 04 28 90 07 01 f4 fc fe 06 00 18 12 22 3c",
+    "01 12 44 56 7e 88 b0 aa ca e4 0c 2e 76 90 a8 c2 12 2c 74 86",
+    "ff 08 ce 18 60 98 02 00 00 aa 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 19 03",
+    "00 12 02 04 02 15 04 15 02 0e 00 00 00 00 00 00 00 00 00 00",
+    "ff 07 00 00 00 10 01 00 3a 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 17 03",
+    "00 12 02 04 02 13 04 13 02 0c 00 00 00 00 00 00 00 00 00 00",
+    "ff 05 00 80 00 00 a5 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  ],
+  v81miles: [
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 81 87 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 80 88 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 04 04 88 90 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 82 00 00 8a 00 00 00 00 00 00 00 00",
+    "fe 02 0a 02",
+    "ff 0a 02 04 02 06 02 06 84 00 00 8c 00 00 00 00 00 00 00 00",
+    "fe 02 08 02",
+    "ff 08 02 04 02 04 02 04 95 9b 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 2c 04",
+    "00 12 02 04 02 28 04 28 90 07 01 ce c4 b0 aa a2 a8 94 96 96",
+    "01 12 ac a8 a2 ba d0 dc ce fe 14 00 3a 52 78 64 86 a6 fc 18",
+    "ff 08 32 4a a0 88 02 00 00 44 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 17 03",
+    "00 12 02 04 02 13 04 13 02 0c 00 00 00 00 00 00 00 00 00 00",
+    "ff 05 00 80 00 00 a5 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 19 03",
+    "00 12 02 04 02 15 04 15 02 0e 00 00 00 00 00 00 00 00 00 00",
+    "ff 07 00 00 00 10 01 00 3a 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 19 03",
+    "00 12 02 04 02 15 04 15 02 00 0f 00 10 00 d8 1c 48 00 00 e0",
+    "ff 07 00 00 00 10 00 08 6e 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 14 03",
+    "00 12 02 04 02 10 04 10 02 00 0a 1b 94 30 00 00 40 50 00 80",
+    "ff 02 18 27 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 13 03",
+    "00 12 02 04 02 0f 04 0f 02 00 09 00 00 00 00 00 00 00 00 20",
+    "ff 01 3e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 13 03",
+    "00 12 02 04 02 0f 04 0f 02 00 09 00 00 00 00 00 00 00 00 40",
+    "ff 01 5e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  ],
+  poll: [
+    "fe 02 19 03",
+    "00 12 02 04 02 15 04 15 02 00 0f 80 0a 41 00 00 00 00 00 00",
+    "ff 07 00 00 00 81 00 10 86 00 00 00 00 00 00 00 00 00 00 00",
+    "fe 02 14 03",
+    "00 12 02 04 02 10 04 10 02 00 0a 1b 94 30 00 00 40 50 00 80",
+    "ff 02 18 27 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  ]
+};
+
+const VERSION = '0.1.0';
+const KMH_PER_MPH = 1.609344;
+const MIN_MPH = 0.5, MAX_MPH = 10;
+const MIN_INC = 0, MAX_INC = 10;
+const MAX_JUMP_MPH = 1.0;     // hard cap per command (defence in depth)
+const RAMP_STEP_MPH = 0.5;    // actual step used when moving toward a target
+const POLL_PERIOD_MS = 200;   // qz: refresh timer 200 ms, one poll packet per tick
+const STALE_MS = 4000;
+const SET_HEADER = Uint8Array.from([0xfe, 0x02, 0x0d, 0x02]);
+
+/* ---------- helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const r1 = (v) => Math.round(v * 10) / 10;
+const r05 = (v) => Math.round(v * 2) / 2;
+const hx = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(' ');
+const unhex = (s) => Uint8Array.from(s.trim().split(/\s+/).map((h) => parseInt(h, 16)));
+const now = () => performance.now();
+
+/* ---------- persisted config ---------- */
+const CFG_KEY = 'treadmill-remote-cfg-v1';
+const cfg = { profile: 'v81', checksum: 'full', wire: 'kmh', initDelay: 400, allowZero: false };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { /* ignore */ }
+if (!PROTO[cfg.profile]) cfg.profile = 'v81';
+const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
+
+/* ---------- log ---------- */
+const LOG_MAX = 40000;
+const logBuf = [];
+let logDirty = false, showPoll = true;
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+function stamp() {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+function log(dir, msg, opts) {
+  logBuf.push({ t: stamp(), dir, msg, poll: !!(opts && opts.poll) });
+  if (logBuf.length > LOG_MAX) logBuf.splice(0, 2000);
+  logDirty = true;
+}
+const lineText = (e) => `${e.t} ${e.dir.padEnd(4)} ${e.msg}`;
+function renderLog() {
+  if (!logDirty || !$('dbg').open) return;
+  logDirty = false;
+  const box = $('logbox');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const view = [];
+  for (let i = logBuf.length - 1; i >= 0 && view.length < 300; i--) {
+    const e = logBuf[i];
+    if (!showPoll && e.poll) continue;
+    view.push(e);
+  }
+  view.reverse();
+  box.textContent = '';
+  const frag = document.createDocumentFragment();
+  for (const e of view) {
+    const s = document.createElement('div');
+    s.className = 'l-' + e.dir;
+    s.textContent = lineText(e);
+    frag.appendChild(s);
+  }
+  box.appendChild(frag);
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  $('logCount').textContent = `${logBuf.length} lines buffered (showing last ${view.length})`;
+}
+
+/* ---------- toast ---------- */
+let toastTimer = 0;
+function toast(msg, bad, ms) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, ms || 2600);
+}
+
+/* =====================================================================
+ *  State
+ * ===================================================================== */
+let dev = null;            // BluetoothDevice
+let sess = null;           // current GATT session
+let sessCounter = 0;
+let userDisc = false;
+let showAll = false;
+
+const rep = { speedRaw: null, inclRaw: null, watts: null, t: 0 };   // last valid status packet
+const cmd = {
+  speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
+  inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
+};
+const S = { stopActive: false, stopTimers: [], stopWarn: false };
+
+function resetCmd() {
+  Object.assign(cmd, { speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
+    inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0 });
+}
+
+const wireToMph = (raw) => (cfg.wire === 'kmh' ? raw / 100 / KMH_PER_MPH : raw / 100);
+const mphToWire = (mph) => Math.round((cfg.wire === 'kmh' ? mph * KMH_PER_MPH : mph) * 100);
+const fresh = () => rep.t && now() - rep.t < STALE_MS;
+const reportedMph = () => (fresh() && rep.speedRaw != null ? wireToMph(rep.speedRaw) : null);
+const reportedIncl = () => (fresh() && rep.inclRaw != null ? rep.inclRaw / 100 : null);
+
+/* =====================================================================
+ *  TX queue (GATT writes must never overlap)
+ * ===================================================================== */
+const txq = [];
+let txRunning = false;
+
+function txBatch(items, opts) {
+  const o = opts || {};
+  return new Promise((resolve) => {
+    const jobs = items.map((it, i) => ({
+      bytes: it.bytes, label: it.label, poll: !!it.poll, kind: o.kind || '',
+      done: i === items.length - 1 ? resolve : null,
+    }));
+    if (o.front) txq.unshift(...jobs); else txq.push(...jobs);
+    pump();
+  });
+}
+
+async function pump() {
+  if (txRunning) return;
+  txRunning = true;
+  try {
+    while (txq.length) {
+      const j = txq.shift();
+      let ok = true;
+      if (j.kind === 'speedcmd' && S.stopActive) {
+        log('WARN', `dropped queued speed command (STOP active): ${j.label}`);
+        ok = false;
+      } else if (!sess || !sess.alive || !sess.chW) {
+        ok = false;
+      } else {
+        log('TX', `${hx(j.bytes)}${j.label ? '  // ' + j.label : ''}`, { poll: j.poll });
+        try { await writeRaw(j.bytes); }
+        catch (e) { log('ERR', `write failed: ${e && e.message ? e.message : e}`); ok = false; }
+      }
+      if (j.done) j.done(ok);
+    }
+  } finally { txRunning = false; }
+}
+
+async function writeRaw(bytes) {
+  const u = new Uint8Array(bytes);
+  const c = sess.chW;
+  if (sess.wMode === 'resp') await c.writeValueWithResponse(u);
+  else if (sess.wMode === 'noresp') await c.writeValueWithoutResponse(u);
+  else await c.writeValue(u);
+}
+
+function waitNotify(ms) {
+  return new Promise((resolve) => {
+    if (!sess) return resolve(false);
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    sess.rxWaiters.push(() => fin(true));
+    setTimeout(() => fin(false), ms);
+  });
+}
+
+/* =====================================================================
+ *  Packets
+ * ===================================================================== */
+function buildSet(kind /* 1 speed, 2 incline */, hundredths) {
+  const f = new Uint8Array(20);
+  f.set([0xff, 0x0d, 0x02, 0x04, 0x02, 0x09, 0x04, 0x09, 0x02, 0x01, kind]);
+  const v = hundredths & 0xffff;
+  f[11] = v & 0xff;
+  f[12] = (v >> 8) & 0xff;
+  if (cfg.checksum === 'qz') {
+    f[14] = (f[11] + 0x12) & 0xff;               // exactly what qz does for the T6.5S profiles
+  } else {
+    let sum = 0;
+    for (let i = 6; i <= 13; i++) sum += f[i];     // verified against qz's init packets
+    f[14] = sum & 0xff;
+  }
+  return f;
+}
+
+function parseStatus(b) {
+  // qz characteristicChanged(): T6.5S profiles accept only 00 12 01 04 02 2e …
+  if (b.length !== 20 || b[0] !== 0x00 || b[1] !== 0x12 || b[2] !== 0x01 || b[3] !== 0x04) return null;
+  if (b[4] !== 0x02 || b[5] !== 0x2e) return null;
+  let allFF = true;
+  for (let i = 12; i < 20; i++) if (b[i] !== 0xff) allFF = false;
+  if (allFF) return { skipped: 'bytes 12-19 all FF' };
+  const watts = (b[15] << 8) | b[14];
+  if (watts > 3000) return { skipped: `watts field ${watts} > 3000 (qz drops these)` };
+  let incl = (b[13] << 8) | b[12];
+  if (incl & 0x8000) incl -= 0x10000;
+  return { speedRaw: (b[11] << 8) | b[10], inclRaw: incl, watts };
+}
+
+function onNotify(ev) {
+  const dv = ev.target.value;
+  const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  const isStatus = b.length === 20 && b[0] === 0 && b[1] === 0x12 && b[2] === 1;
+  log('RX', hx(b), { poll: !isStatus });
+  if (sess && sess.rxWaiters.length) { const w = sess.rxWaiters.splice(0); w.forEach((f) => f()); }
+  if (!sess || !sess.polling) return;           // qz discards everything until init is done
+  const p = parseStatus(b);
+  if (!p) return;
+  if (p.skipped) { log('EVT', `status ignored: ${p.skipped}`, { poll: true }); return; }
+  rep.speedRaw = p.speedRaw; rep.inclRaw = p.inclRaw; rep.watts = p.watts; rep.t = now();
+  $('raw').textContent = `raw: speed=${p.speedRaw} (→ ${wireToMph(p.speedRaw).toFixed(2)} mph as ${cfg.wire})  incline=${p.inclRaw} (→ ${(p.inclRaw / 100).toFixed(2)} %)  b14-15=${p.watts}`;
+}
+
+/* =====================================================================
+ *  Connection
+ * ===================================================================== */
+function setPill(kind, text) {
+  const p = $('pill');
+  p.className = 'pill' + (kind ? ' ' + kind : '');
+  p.textContent = text;
+}
+function showBanner(msg, sub, opts) {
+  const o = opts || {};
+  $('bannerMsg').innerHTML = '';
+  const m = document.createElement('div'); m.textContent = msg; $('bannerMsg').appendChild(m);
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; $('bannerMsg').appendChild(s); }
+  $('banner').className = 'banner' + (o.cls ? ' ' + o.cls : '');
+  $('btnReconnect').hidden = !!o.noButtons;
+  $('btnRepick').hidden = !!o.noButtons;
+  $('banner').hidden = false;
+}
+const hideBanner = () => { $('banner').hidden = true; };
+
+function updateConnectButton() {
+  const up = sess && sess.alive;
+  $('btnConnect').textContent = up ? 'Disconnect' : 'Connect';
+  $('btnConnect').classList.toggle('primary', !up);
+}
+
+async function pickDevice() {
+  if (!navigator.bluetooth) {
+    showBanner('Web Bluetooth is not available in this browser.', 'Open this page in Bluefy (Safari and Chrome on iPad do not support Web Bluetooth).', { noButtons: true });
+    return null;
+  }
+  const opts = showAll
+    ? { acceptAllDevices: true, optionalServices: [SVC] }
+    : { filters: [{ services: [SVC] }, { namePrefix: 'I_TL' }, { namePrefix: 'I_IT' }], optionalServices: [SVC] };
+  log('EVT', `requestDevice ${JSON.stringify(opts)}`);
+  try {
+    const d = await navigator.bluetooth.requestDevice(opts);
+    log('EVT', `picked device name="${d.name || ''}" id=${d.id}`);
+    return d;
+  } catch (e) {
+    log('ERR', `requestDevice: ${e.name}: ${e.message}`);
+    if (e.name === 'NotFoundError') toast('No device chosen. Try “Show all devices”.', true, 4000);
+    else toast(`Bluetooth: ${e.message}`, true, 5000);
+    return null;
+  }
+}
+
+function attachDevice(d) {
+  if (dev && dev !== d) dev.removeEventListener('gattserverdisconnected', onGattDisconnected);
+  dev = d;
+  dev.removeEventListener('gattserverdisconnected', onGattDisconnected);
+  dev.addEventListener('gattserverdisconnected', onGattDisconnected);
+}
+
+function teardownSession() {
+  if (!sess) return;
+  sess.alive = false; sess.polling = false;
+  sess.rxWaiters.splice(0).forEach((f) => f());
+  txq.splice(0).forEach((j) => { if (j.done) j.done(false); });
+}
+
+function onGattDisconnected() {
+  log('EVT', 'gattserverdisconnected');
+  const wasUp = sess && sess.alive;
+  teardownSession();
+  S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
+  resetCmd();
+  updateConnectButton();
+  if (userDisc) { userDisc = false; setPill('', 'Disconnected'); return; }
+  if (wasUp || (sess && !sess.failed)) {
+    setPill('lost', 'CONNECTION LOST');
+    showBanner('Bluetooth connection lost.',
+      'The belt may still be running at its last speed. Use the console or the safety key to stop it. Reconnect to regain control.');
+  }
+}
+
+async function startSession() {
+  if (!dev) return;
+  const id = ++sessCounter;
+  teardownSession();
+  const s = sess = { id, alive: true, polling: false, failed: false, chW: null, chN: null, wMode: 'legacy', rxWaiters: [], resetCycle: false };
+  rep.t = 0; rep.speedRaw = rep.inclRaw = null;
+  resetCmd(); S.stopActive = false;
+  hideBanner(); setPill('connecting', 'Connecting…'); updateConnectButton();
+  requestWake();
+  try {
+    log('EVT', `gatt.connect() profile=${cfg.profile} checksum=${cfg.checksum} wire=${cfg.wire}`);
+    const server = await dev.gatt.connect();
+    if (s.id !== sessCounter) return;
+    const svc = await server.getPrimaryService(SVC);
+    s.chW = await svc.getCharacteristic(CH_WRITE);
+    s.chN = await svc.getCharacteristic(CH_NOTIFY);
+    const pw = s.chW.properties, pn = s.chN.properties;
+    log('EVT', `write char props: ${Object.keys(pw).filter((k) => pw[k]).join(',')}  notify char props: ${Object.keys(pn).filter((k) => pn[k]).join(',')}`);
+    if (pw.write && s.chW.writeValueWithResponse) s.wMode = 'resp';
+    else if (pw.write) s.wMode = 'legacy';
+    else if (pw.writeWithoutResponse && s.chW.writeValueWithoutResponse) s.wMode = 'noresp';
+    log('EVT', `write mode: ${s.wMode}`);
+    s.chN.addEventListener('characteristicvaluechanged', onNotify);
+    await s.chN.startNotifications();
+    log('EVT', 'notifications enabled');
+    updateConnectButton();
+
+    // ---- init sequence (same bytes + 400 ms spacing as qz btinit()) ----
+    const seq = PROTO[cfg.profile];
+    for (let i = 0; i < seq.length; i++) {
+      if (!s.alive) return;
+      setPill('connecting', `Initializing ${i + 1}/${seq.length}`);
+      await txBatch([{ bytes: unhex(seq[i]), label: `init ${i + 1}/${seq.length}` }]);
+      await sleep(cfg.initDelay);
+    }
+    if (!s.alive) return;
+    log('EVT', 'init done, starting poll loop');
+    s.polling = true;
+    setPill('ready', 'Connected');
+    pollLoop(s);
+  } catch (e) {
+    if (s.id !== sessCounter) return;
+    s.failed = true;
+    log('ERR', `connect/init failed: ${e.name}: ${e.message}`);
+    teardownSession();
+    updateConnectButton();
+    setPill('lost', 'Connection failed');
+    showBanner('Could not connect.', `${e.name}: ${e.message}. Make sure the iFit app is fully closed / disconnected, then try Reconnect or Pick device.`);
+  }
+}
+
+/* ---------- poll loop: 6-step cycle, 200 ms apart, commands after step index 2 ---------- */
+async function pollLoop(s) {
+  const poll = PROTO.poll.map(unhex);
+  let step = 0, next = now();
+  while (s.alive && s.id === sessCounter) {
+    await txBatch([{ bytes: poll[step], label: `poll ${step}`, poll: true }]);
+    if (!s.alive) break;
+    if (step === 2) await flushCommands();
+    step = (step + 1) % 6;
+    if (s.resetCycle) { s.resetCycle = false; step = 0; }
+    next += POLL_PERIOD_MS;
+    const wait = next - now();
+    if (wait < -1000) next = now();           // fell behind: don't burst
+    await sleep(Math.max(15, wait));
+  }
+  log('EVT', 'poll loop ended');
+}
+
+async function flushCommands() {
+  if (cmd.inclDirty) {
+    cmd.inclDirty = false;
+    const v = clamp(r05(cmd.inclTarget), MIN_INC, MAX_INC);
+    cmd.inclSentAt = now();
+    await txBatch([
+      { bytes: SET_HEADER, label: `set incline ${v.toFixed(1)}% hdr` },
+      { bytes: buildSet(2, Math.round(v * 100)), label: `set incline ${v.toFixed(1)}% (${Math.round(v * 100)})` },
+    ], { kind: 'inclcmd' });
+    await waitNotify(300);
+  }
+  if (cmd.speedDirty && !S.stopActive) {
+    const target = cmd.speedTarget;
+    const basis = (cmd.lastSentMph != null && now() - cmd.lastSentAt < 15000) ? cmd.lastSentMph : reportedMph();
+    if (basis == null || target == null) { cmd.speedDirty = false; log('WARN', 'speed command skipped: no basis speed'); return; }
+    const diff = target - basis;
+    if (Math.abs(diff) < 0.05) { cmd.speedDirty = false; return; }
+    let nextMph = r1(basis + Math.sign(diff) * Math.min(Math.abs(diff), RAMP_STEP_MPH));
+    if (Math.abs(nextMph - basis) > MAX_JUMP_MPH) nextMph = r1(basis + Math.sign(nextMph - basis) * MAX_JUMP_MPH);
+    nextMph = clamp(nextMph, MIN_MPH, MAX_MPH);
+    cmd.lastSentMph = nextMph; cmd.lastSentAt = now();
+    if (Math.abs(target - nextMph) < 0.05) cmd.speedDirty = false;
+    const w = mphToWire(nextMph);
+    await txBatch([
+      { bytes: SET_HEADER, label: `set speed ${nextMph.toFixed(1)} mph hdr` },
+      { bytes: buildSet(1, w), label: `set speed ${nextMph.toFixed(1)} mph (${w})` },
+    ], { kind: 'speedcmd' });
+    await waitNotify(300);
+  }
+}
+
+/* =====================================================================
+ *  User actions
+ * ===================================================================== */
+function ready() {
+  if (!sess || !sess.alive || !sess.polling) { toast('Not connected', true); return false; }
+  return true;
+}
+
+function speedBasis() {
+  if (cmd.speedTarget != null && now() - cmd.lastTouch < 8000) return cmd.speedTarget;
+  return reportedMph();
+}
+
+function requestSpeed(mph, fromDelta) {
+  if (!ready()) return;
+  if (S.stopActive) { toast('Stopping… wait a moment', true); return; }
+  const rep0 = reportedMph();
+  if (!cfg.allowZero && (rep0 == null || rep0 < 0.2) && cmd.speedTarget == null) {
+    toast(rep0 == null ? 'No speed data from the treadmill yet' : 'Belt is stopped. Start it from the console first.', true, 3500);
+    return;
+  }
+  let target = clamp(r1(mph), MIN_MPH, MAX_MPH);
+  if (fromDelta != null && target !== mph) { /* clamped */ }
+  cmd.speedTarget = target; cmd.speedDirty = true; cmd.lastTouch = now();
+  render();
+}
+
+function adjSpeed(delta) {
+  const b = speedBasis();
+  if (b == null) { toast('No speed data from the treadmill yet', true); return; }
+  requestSpeed(b + delta, true);
+}
+
+function inclBasis() {
+  if (cmd.inclTarget != null && now() - cmd.inclTouch < 8000) return cmd.inclTarget;
+  return reportedIncl();
+}
+function requestIncline(v) {
+  if (!ready()) return;
+  cmd.inclTarget = clamp(r05(v), MIN_INC, MAX_INC); cmd.inclDirty = true; cmd.inclTouch = now();
+  render();
+}
+function adjIncline(delta) {
+  const b = inclBasis();
+  if (b == null) { toast('No incline data from the treadmill yet', true); return; }
+  requestIncline(b + delta);
+}
+
+/* ---------- STOP ---------- */
+function stopBurst() {
+  if (!sess || !sess.alive) return;
+  const w = 0;
+  txBatch([
+    { bytes: SET_HEADER, label: 'STOP speed 0 hdr' },
+    { bytes: buildSet(1, w), label: 'STOP speed 0' },
+  ], { front: true, kind: 'stop' });
+  sess.resetCycle = true;
+}
+
+function emergencyStop() {
+  log('EVT', 'STOP pressed');
+  cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = 0; cmd.lastSentAt = now();
+  S.stopActive = true; S.stopWarn = false;
+  S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
+  // purge any queued (not yet written) speed commands so none can follow the stop
+  for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
+  if (!sess || !sess.alive || !sess.polling) {
+    if (sess && sess.alive) { stopBurst(); toast('STOP sent (still initializing)', false, 2500); }
+    else toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000);
+    S.stopTimers.push(setTimeout(() => { S.stopActive = false; }, 3500));
+    return;
+  }
+  stopBurst();
+  [400, 1000].forEach((ms) => S.stopTimers.push(setTimeout(stopBurst, ms)));
+  S.stopTimers.push(setTimeout(() => {
+    const r = reportedMph();
+    if (r != null && r > 0.3) {
+      S.stopWarn = true; stopBurst();
+      toast(`Belt still reports ${r.toFixed(1)} mph. Use the console STOP or the safety key!`, true, 6000);
+    }
+  }, 3000));
+  S.stopTimers.push(setTimeout(() => { S.stopActive = false; }, 3500));
+  toast('STOP sent', false, 1800);
+  render();
+}
+
+/* =====================================================================
+ *  Wake lock
+ * ===================================================================== */
+let wakeLock = null;
+async function requestWake() {
+  const el = $('wake');
+  try {
+    if (!('wakeLock' in navigator)) { el.textContent = 'Screen: wake lock unsupported. Set Auto-Lock to Never.'; return; }
+    if (wakeLock && !wakeLock.released) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    el.textContent = 'Screen: kept awake';
+    wakeLock.addEventListener('release', () => { el.textContent = 'Screen: wake lock released'; });
+  } catch (e) {
+    el.textContent = 'Screen: wake lock denied. Set Auto-Lock to Never.';
+    log('WARN', `wake lock: ${e.name}: ${e.message}`);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) requestWake(); });
+
+/* =====================================================================
+ *  Rendering
+ * ===================================================================== */
+function setReadout(el, text, unit, stale) {
+  el.firstChild.nodeValue = text;
+  el.classList.toggle('stale', stale);
+}
+function render() {
+  const up = sess && sess.alive && sess.polling;
+  const sp = reportedMph(), inc = reportedIncl();
+  setReadout($('speedVal'), sp == null ? '--' : sp.toFixed(1), 'mph', sp == null || !up);
+  setReadout($('inclVal'), inc == null ? '--' : inc.toFixed(1), '%', inc == null || !up);
+
+  let sub = '';
+  if (S.stopActive) sub = 'STOP sent…';
+  else if (cmd.speedDirty && cmd.speedTarget != null) sub = `→ ${cmd.speedTarget.toFixed(1)} mph (queued)`;
+  else if (cmd.lastSentMph != null && now() - cmd.lastSentAt < 8000) sub = `sent ${cmd.lastSentMph.toFixed(1)} mph`;
+  $('speedSub').textContent = sub;
+  let isub = '';
+  if (cmd.inclDirty && cmd.inclTarget != null) isub = `→ ${cmd.inclTarget.toFixed(1)} % (queued)`;
+  else if (cmd.inclSentAt && now() - cmd.inclSentAt < 8000) isub = `sent ${cmd.inclTarget.toFixed(1)} %`;
+  $('inclSub').textContent = isub;
+
+  // "no data" banner while connected but silent
+  if (up && !fresh() && $('banner').hidden) {
+    showBanner('No status data from the treadmill.', 'Connected, but no speed/incline packets for a few seconds. Check the debug log; try another protocol profile.', { cls: 'nodata', noButtons: true });
+    $('banner').dataset.nodata = '1';
+  } else if (up && fresh() && $('banner').dataset.nodata === '1') {
+    hideBanner(); $('banner').dataset.nodata = '';
+  }
+}
+setInterval(() => { render(); renderLog(); }, 250);
+
+/* =====================================================================
+ *  Wire up UI
+ * ===================================================================== */
+document.querySelectorAll('[data-spd]').forEach((b) => b.addEventListener('click', () => adjSpeed(parseFloat(b.dataset.spd))));
+document.querySelectorAll('[data-spd-set]').forEach((b) => b.addEventListener('click', () => requestSpeed(parseFloat(b.dataset.spdSet))));
+document.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => adjIncline(parseFloat(b.dataset.inc))));
+document.querySelectorAll('[data-inc-set]').forEach((b) => b.addEventListener('click', () => requestIncline(parseFloat(b.dataset.incSet))));
+
+// STOP fires on pointerdown for the lowest latency, with click as a keyboard/fallback path.
+let stopPointerAt = 0;
+$('btnStop').addEventListener('pointerdown', (e) => { e.preventDefault(); stopPointerAt = now(); emergencyStop(); });
+$('btnStop').addEventListener('click', () => { if (now() - stopPointerAt > 700) emergencyStop(); });
+
+$('btnAll').addEventListener('click', () => {
+  showAll = !showAll;
+  $('btnAll').setAttribute('aria-pressed', String(showAll));
+  $('btnAll').textContent = `Show all devices: ${showAll ? 'ON' : 'OFF'}`;
+});
+
+$('btnConnect').addEventListener('click', async () => {
+  if (sess && sess.alive) {
+    userDisc = true; log('EVT', 'user disconnect');
+    teardownSession();
+    try { dev.gatt.disconnect(); } catch (e) { /* ignore */ }
+    setPill('', 'Disconnected'); updateConnectButton(); resetCmd();
+    return;
+  }
+  requestWake();
+  const d = await pickDevice();
+  if (!d) return;
+  attachDevice(d);
+  startSession();
+});
+$('btnReconnect').addEventListener('click', () => { if (dev) startSession(); else $('btnRepick').click(); });
+$('btnRepick').addEventListener('click', async () => {
+  const d = await pickDevice();
+  if (!d) return;
+  attachDevice(d);
+  startSession();
+});
+
+// debug panel
+$('cfgProfile').value = cfg.profile;
+$('cfgChecksum').value = cfg.checksum;
+$('cfgWire').value = cfg.wire;
+$('cfgInitDelay').value = cfg.initDelay;
+function syncAllowZero() {
+  $('cfgAllowZero').setAttribute('aria-pressed', String(cfg.allowZero));
+  $('cfgAllowZero').textContent = `Allow speed commands while belt reads 0: ${cfg.allowZero ? 'ON' : 'OFF'}`;
+}
+syncAllowZero();
+$('cfgProfile').addEventListener('change', (e) => { cfg.profile = e.target.value; saveCfg(); log('EVT', `profile -> ${cfg.profile} (applies on next connect)`); });
+$('cfgChecksum').addEventListener('change', (e) => { cfg.checksum = e.target.value; saveCfg(); log('EVT', `checksum -> ${cfg.checksum}`); });
+$('cfgWire').addEventListener('change', (e) => { cfg.wire = e.target.value; saveCfg(); log('EVT', `wire unit -> ${cfg.wire}`); });
+$('cfgInitDelay').addEventListener('change', (e) => { cfg.initDelay = clamp(parseInt(e.target.value, 10) || 0, 0, 2000); saveCfg(); });
+$('cfgAllowZero').addEventListener('click', () => { cfg.allowZero = !cfg.allowZero; saveCfg(); syncAllowZero(); log('EVT', `allowZero -> ${cfg.allowZero}`); });
+$('btnPoll').addEventListener('click', () => {
+  showPoll = !showPoll;
+  $('btnPoll').setAttribute('aria-pressed', String(showPoll));
+  $('btnPoll').textContent = `Poll packets in view: ${showPoll ? 'ON' : 'OFF'}`;
+  logDirty = true; renderLog();
+});
+$('btnClear').addEventListener('click', () => { logBuf.length = 0; logDirty = true; $('logbox').textContent = ''; renderLog(); });
+$('dbg').addEventListener('toggle', () => { logDirty = true; renderLog(); });
+
+function logHeader() {
+  const h = [
+    `Treadmill Remote ${VERSION}`,
+    `UA: ${navigator.userAgent}`,
+    `profile=${cfg.profile} checksum=${cfg.checksum} wire=${cfg.wire} initGap=${cfg.initDelay}ms allowZero=${cfg.allowZero}`,
+    `device: name="${dev ? dev.name || '' : ''}" id=${dev ? dev.id : ''}`,
+    `last status: ${rep.t ? `speedRaw=${rep.speedRaw} inclRaw=${rep.inclRaw} b14-15=${rep.watts}` : 'none'}`,
+    '--- log (all packets, TX = sent, RX = received) ---',
+  ];
+  return h.join('\n');
+}
+async function copyLog() {
+  const text = logHeader() + '\n' + logBuf.map(lineText).join('\n') + '\n';
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(`Copied ${logBuf.length} log lines`);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { /* ignore */ }
+    ta.remove();
+    toast(ok ? `Copied ${logBuf.length} log lines` : 'Copy failed: select the log text and copy manually', !ok, 4000);
+  }
+}
+$('btnCopy').addEventListener('click', copyLog);
+
+// misc
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+log('EVT', `Treadmill Remote ${VERSION} loaded. Web Bluetooth: ${navigator.bluetooth ? 'available' : 'NOT available'}`);
+if (!navigator.bluetooth) showBanner('Web Bluetooth is not available in this browser.', 'Open this page in Bluefy (Safari and Chrome on iPad do not support Web Bluetooth).', { noButtons: true });
+render();
+})();
+</script>
+</body>
+</html>
