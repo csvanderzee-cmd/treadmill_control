@@ -50,6 +50,10 @@
   .pill.connecting { background: #5a4510; color: #ffe29a; }
   .pill.ready { background: #11471f; color: #9bf0b3; }
   .pill.lost { background: #6b1512; color: #ffb4b0; }
+  .belt { background: #1b2430; color: var(--muted); letter-spacing: .06em; }
+  .belt.run { background: #11471f; color: #9bf0b3; }
+  .belt.stop { background: #6b1512; color: #ffb4b0; }
+  .belt.idle { background: #2b3544; color: var(--text); }
   .spacer { flex: 1; }
   .tag { color: var(--muted); font-size: 14px; }
   .tbtn {
@@ -147,6 +151,7 @@
 
 <header class="top">
   <div id="pill" class="pill">Disconnected</div>
+  <div id="belt" class="pill belt" title="Belt state reported by the treadmill">BELT: –</div>
   <button id="btnConnect" class="tbtn primary">Connect</button>
   <button id="btnAll" class="tbtn" aria-pressed="false" title="Use if the normal Connect finds no device">Show all devices: OFF</button>
   <div class="spacer"></div>
@@ -359,7 +364,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -455,7 +460,9 @@ let sessCounter = 0;
 let userDisc = false;
 let showAll = false;
 
-const rep = { speedRaw: null, inclRaw: null, watts: null, t: 0 };   // last valid status packet
+// last valid status packet. state: 1 = idle, 2 = running, 3 = stopped/paused (byte 6 of the status message's 2nd frame)
+const rep = { speedRaw: null, inclRaw: null, watts: null, state: null, t: 0 };
+const BELT_STATE = { 1: ['IDLE', 'idle'], 2: ['RUNNING', 'run'], 3: ['STOPPED', 'stop'] };
 const cmd = {
   speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
   inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
@@ -583,11 +590,20 @@ function onNotify(ev) {
     }
     return;
   }
+  // Belt state lives in the 2nd frame (01 12 …) of the status message. Another message type also has a 2nd frame
+  // (with 0x46 at the same position), so only trust it right after a 00 12 01 04 02 2e first frame.
+  if (b.length === 20 && b[1] === 0x12) {
+    if (b[0] === 0x00) sess.statusNext = b[2] === 0x01 && b[3] === 0x04 && b[4] === 0x02 && b[5] === 0x2e;
+    else if (b[0] === 0x01 && sess.statusNext) {
+      sess.statusNext = false;
+      if (BELT_STATE[b[6]]) rep.state = b[6];
+    }
+  }
   const p = parseStatus(b);
   if (!p) return;
   if (p.skipped) { log('EVT', `status ignored: ${p.skipped}`, { poll: true }); return; }
   rep.speedRaw = p.speedRaw; rep.inclRaw = p.inclRaw; rep.watts = p.watts; rep.t = now();
-  $('raw').textContent = `raw: speed=${p.speedRaw} (→ ${wireToMph(p.speedRaw).toFixed(2)} mph as ${cfg.wire})  incline=${p.inclRaw} (→ ${(p.inclRaw / 100).toFixed(2)} %)  b14-15=${p.watts}`;
+  $('raw').textContent = `raw: speed=${p.speedRaw} (→ ${wireToMph(p.speedRaw).toFixed(2)} mph as ${cfg.wire})  incline=${p.inclRaw} (→ ${(p.inclRaw / 100).toFixed(2)} %)  b14-15=${p.watts}  state=${rep.state}`;
 }
 
 /* =====================================================================
@@ -672,7 +688,7 @@ async function startSession() {
   const id = ++sessCounter;
   teardownSession();
   const s = sess = { id, alive: true, polling: false, failed: false, chW: null, chN: null, wMode: 'legacy', rxWaiters: [], resetCycle: false };
-  rep.t = 0; rep.speedRaw = rep.inclRaw = null;
+  rep.t = 0; rep.speedRaw = rep.inclRaw = rep.state = null;
   resetCmd(); S.stopActive = false; S.stopSteps = 0;
   hideBanner(); setPill('connecting', 'Connecting…'); updateConnectButton();
   requestWake();
@@ -704,7 +720,7 @@ async function startSession() {
     }
     if (!s.alive) return;
     log('EVT', 'init done, starting poll loop');
-    s.polling = true;
+    s.polling = true; s.pollStart = now();
     setPill('ready', 'Connected');
     pollLoop(s);
   } catch (e) {
@@ -880,7 +896,8 @@ function finishStop(ok) {
     S.stopActive = false;
     const r = reportedMph();
     const mode = cfg.stopMode;
-    if (!ok) toast('STOP was NOT accepted by the treadmill! Use the console STOP or pull the safety key!', true, 9000);
+    if (rep.state === 3 && fresh()) toast('Belt stopped (treadmill reports STOPPED)', false, 6000);
+    else if (!ok) toast('STOP was NOT accepted by the treadmill! Use the console STOP or pull the safety key!', true, 9000);
     else if (r != null && r > 0.6) toast(`Belt still reports ${r.toFixed(1)} mph. Pull the safety key / console STOP!`, true, 9000);
     else if (mode !== 'zero') toast(r != null && r < 0.2 ? 'Stopped' : 'Slowed to minimum speed. Pull the safety key or press the console STOP to stop the belt.', true, 9000);
   }, 1500));
@@ -930,6 +947,9 @@ function render() {
   const sp = reportedMph(), inc = reportedIncl();
   setReadout($('speedVal'), sp == null ? '--' : sp.toFixed(1), 'mph', sp == null || !up);
   setReadout($('inclVal'), inc == null ? '--' : inc.toFixed(1), '%', inc == null || !up);
+  const bs = up && fresh() && BELT_STATE[rep.state] ? BELT_STATE[rep.state] : null;
+  $('belt').textContent = bs ? `BELT: ${bs[0]}` : 'BELT: –';
+  $('belt').className = 'pill belt' + (bs ? ' ' + bs[1] : '');
 
   let sub = '';
   if (S.stopActive) sub = 'STOP sent…';
@@ -942,7 +962,8 @@ function render() {
   $('inclSub').textContent = isub;
 
   // "no data" banner while connected but silent
-  if (up && !fresh() && $('banner').hidden) {
+  // only after the poll loop has been running a while: the first status packet takes ~0.5 s to arrive
+  if (up && !fresh() && now() - sess.pollStart > 6000 && $('banner').hidden) {
     showBanner('No status data from the treadmill.', 'Connected, but no speed/incline packets for a few seconds. Check the debug log; try another protocol profile.', { cls: 'nodata', noButtons: true });
     $('banner').dataset.nodata = '1';
   } else if (up && fresh() && $('banner').dataset.nodata === '1') {
@@ -1027,7 +1048,7 @@ function logHeader() {
     `UA: ${navigator.userAgent}`,
     `profile=${cfg.profile} checksum=${cfg.checksum} wire=${cfg.wire} initGap=${cfg.initDelay}ms allowZero=${cfg.allowZero}`,
     `device: name="${dev ? dev.name || '' : ''}" id=${dev ? dev.id : ''}`,
-    `last status: ${rep.t ? `speedRaw=${rep.speedRaw} inclRaw=${rep.inclRaw} b14-15=${rep.watts}` : 'none'}`,
+    `last status: ${rep.t ? `speedRaw=${rep.speedRaw} inclRaw=${rep.inclRaw} b14-15=${rep.watts} state=${rep.state}` : 'none'}`,
     '--- log (all packets, TX = sent, RX = received) ---',
   ];
   return h.join('\n');

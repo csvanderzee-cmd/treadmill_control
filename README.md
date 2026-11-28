@@ -31,7 +31,7 @@ or the connection will fail.
 1. Open `https://csvanderzee-cmd.github.io/treadmill-remote/` **in Bluefy** (Safari and Chrome on iPad have no Web Bluetooth).
 2. Wake the treadmill console and clip on the safety key.
 3. Tap **Connect** and pick the treadmill. If nothing matches, turn on **Show all devices** and try again.
-4. Wait for **Connected**. The init sequence takes about 10 s. The big numbers show the live speed (mph) and incline (%).
+4. Wait for **Connected**. The init sequence takes about 10 s. The big numbers show the live speed (mph) and incline (%). The **BELT** chip next to the status shows what the treadmill itself reports: IDLE (not started), RUNNING, or STOPPED.
 5. Start the belt from the console, then use the buttons: speed ±0.1 / ±0.5, incline ±0.5 / ±1, presets
    (Walk 3.0 / Jog 5.0 / Run 6.5 mph, incline 0 / 3 / 6 %).
 6. **STOP** (always visible at the bottom) **slows the belt to the 0.5 mph minimum. It does not stop it.** The T6.5S rejects a speed of 0 (confirmed from a real log), so only the **safety key or the console STOP button** actually halts the belt. The app tells you whether the treadmill accepted the command.
