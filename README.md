@@ -12,7 +12,7 @@ That is what the debug log is for.
 ## ⚠️ Safety first
 
 - **Keep the physical safety key clipped to you at all times.** It is your real emergency stop. The on-screen STOP
-  button is a convenience, not a safety device. It goes over Bluetooth and can fail.
+  button only slows the belt to 0.5 mph (the treadmill refuses speed 0 over Bluetooth). It is a convenience, not a safety device, and Bluetooth can fail.
 - If the Bluetooth connection drops, **the belt keeps running at its last speed.** The app shows a red banner, but
   you must use the console or the safety key to stop.
 - Start the belt **from the treadmill console**. The app deliberately won't send speed commands while the belt reads 0.
@@ -34,7 +34,7 @@ or the connection will fail.
 4. Wait for **Connected**. The init sequence takes about 10 s. The big numbers show the live speed (mph) and incline (%).
 5. Start the belt from the console, then use the buttons: speed ±0.1 / ±0.5, incline ±0.5 / ±1, presets
    (Walk 3.0 / Jog 5.0 / Run 6.5 mph, incline 0 / 3 / 6 %).
-6. **STOP** (always visible at the bottom) sends speed 0 immediately and repeats it a few times.
+6. **STOP** (always visible at the bottom) **slows the belt to the 0.5 mph minimum. It does not stop it.** The T6.5S rejects a speed of 0 (confirmed from a real log), so only the **safety key or the console STOP button** actually halts the belt. The app tells you whether the treadmill accepted the command.
 7. If the link drops, tap **Reconnect** (retries the same device) or **Pick device**.
 
 The screen wake lock is requested so the iPad doesn't sleep mid-run. If Bluefy doesn't support it, set
@@ -50,6 +50,7 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 | **Protocol profile**: v81 / v83 / v81 Miles | qdomyos-zwift has three T6.5S profiles with different init bytes. If the wrong one is used, the treadmill may connect but never answer. Try the others (reconnect after changing). |
 | **Checksum** | Default is the sum of bytes 6–13 (matches qz's init packets). The alternative reproduces qz's T6.5S formula (`lo + 0x12`), which looks like a bug in qz but may be what the firmware tolerates. |
 | **Speed unit on the wire** | km/h ×100 per qz. If the readout is 1.6× off versus the console, switch to mph. The panel shows the raw numbers. |
+| **STOP method** | Default *Slow to 0.5 mph*. *Experimental stop packet* first sends the "stop mode" message qdomyos-zwift uses for other iFit-family treadmills (never verified on a T6.5S; if the treadmill rejects it the app falls back to slowing down). *Speed 0* is kept only for testing. The treadmill rejects it. |
 | **Allow commands while belt reads 0** | Off by default. Can start a stopped belt. Leave off unless asked. |
 
 ## Protocol notes (from qdomyos-zwift)

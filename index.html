@@ -219,6 +219,13 @@
             <option value="mph">mph ×100</option>
           </select>
         </label>
+        <label>STOP method
+          <select id="cfgStop">
+            <option value="min">Slow to 0.5 mph (accepted by the T6.5S)</option>
+            <option value="mode">Experimental stop packet, then slow to 0.5</option>
+            <option value="zero">Speed 0 (the T6.5S rejects this)</option>
+          </select>
+        </label>
         <label>Init gap (ms)
           <input id="cfgInitDelay" type="number" min="0" max="2000" step="50" style="width:110px">
         </label>
@@ -240,7 +247,7 @@
 </div>
 
 <div class="stopbar">
-  <button id="btnStop">STOP<small>sets speed to 0 • the physical safety key is your real emergency stop</small></button>
+  <button id="btnStop">STOP<small id="stopSub"></small></button>
 </div>
 <div id="toast"></div>
 
@@ -361,6 +368,16 @@ const RAMP_STEP_MPH = 0.5;    // actual step used when moving toward a target
 const POLL_PERIOD_MS = 200;   // qz: refresh timer 200 ms, one poll packet per tick
 const STALE_MS = 4000;
 const SET_HEADER = Uint8Array.from([0xfe, 0x02, 0x0d, 0x02]);
+// "stop mode" message that qdomyos-zwift sends for several other iFit-family profiles (NOT used by qz for the T6.5S).
+// Experimental here; only sent when Debug -> STOP method = "Experimental stop packet".
+const STOP_MODE_HDR = Uint8Array.from([0xfe, 0x02, 0x0f, 0x02]);
+const STOP_MODE_FRAME = Uint8Array.from([0xff, 0x0f, 0x02, 0x04, 0x02, 0x0b, 0x04, 0x0b, 0x02, 0x02,
+  0x02, 0x10, 0x00, 0x00, 0x01, 0x00, 0x26, 0x00, 0x00, 0x00]);
+const STOP_SUB = {
+  min: 'slows the belt to 0.5 mph • pull the safety key to fully stop',
+  zero: 'sends speed 0 (this treadmill rejects it) • the safety key is your real stop',
+  mode: 'experimental stop packet, then slows to 0.5 mph • the safety key is your real stop',
+};
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -374,7 +391,7 @@ const now = () => performance.now();
 
 /* ---------- persisted config ---------- */
 const CFG_KEY = 'treadmill-remote-cfg-v1';
-const cfg = { profile: 'v81', checksum: 'full', wire: 'kmh', initDelay: 400, allowZero: false };
+const cfg = { profile: 'v81', checksum: 'full', wire: 'kmh', initDelay: 400, allowZero: false, stopMode: 'min' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { /* ignore */ }
 if (!PROTO[cfg.profile]) cfg.profile = 'v81';
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
@@ -443,7 +460,7 @@ const cmd = {
   speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
   inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
 };
-const S = { stopActive: false, stopTimers: [], stopWarn: false };
+const S = { stopActive: false, stopSteps: 0, modeRejected: false, stopTimers: [] };
 
 function resetCmd() {
   Object.assign(cmd, { speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
@@ -554,6 +571,18 @@ function onNotify(ev) {
   log('RX', hx(b), { poll: !isStatus });
   if (sess && sess.rxWaiters.length) { const w = sess.rxWaiters.splice(0); w.forEach((f) => f()); }
   if (!sess || !sess.polling) return;           // qz discards everything until init is done
+  // Command acknowledgement: ff 09 01 04 02 05 04 05 02 <status> <chk>. Status 02 = accepted; anything else = rejected.
+  if (b.length === 20 && b[0] === 0xff && b[1] === 0x09 && b[2] === 0x01 && b[3] === 0x04 && b[4] === 0x02 &&
+      b[5] === 0x05 && b[6] === 0x04 && b[7] === 0x05 && b[8] === 0x02) {
+    sess.ack = b[9];
+    if (sess.lastSet) {
+      const st = b[9].toString(16).padStart(2, '0');
+      log(b[9] === 2 ? 'EVT' : 'WARN', `ack for "${sess.lastSet}": ${b[9] === 2 ? 'accepted' : 'REJECTED by treadmill (status ' + st + ')'}`);
+      if (b[9] !== 2) toast(`Treadmill rejected: ${sess.lastSet} (status ${st})`, true, 5000);
+      sess.lastSet = null;
+    }
+    return;
+  }
   const p = parseStatus(b);
   if (!p) return;
   if (p.skipped) { log('EVT', `status ignored: ${p.skipped}`, { poll: true }); return; }
@@ -627,6 +656,7 @@ function onGattDisconnected() {
   const wasUp = sess && sess.alive;
   teardownSession();
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
+  S.stopActive = false; S.stopSteps = 0;
   resetCmd();
   updateConnectButton();
   if (userDisc) { userDisc = false; setPill('', 'Disconnected'); return; }
@@ -643,7 +673,7 @@ async function startSession() {
   teardownSession();
   const s = sess = { id, alive: true, polling: false, failed: false, chW: null, chN: null, wMode: 'legacy', rxWaiters: [], resetCycle: false };
   rep.t = 0; rep.speedRaw = rep.inclRaw = null;
-  resetCmd(); S.stopActive = false;
+  resetCmd(); S.stopActive = false; S.stopSteps = 0;
   hideBanner(); setPill('connecting', 'Connecting…'); updateConnectButton();
   requestWake();
   try {
@@ -695,13 +725,19 @@ async function pollLoop(s) {
   while (s.alive && s.id === sessCounter) {
     await txBatch([{ bytes: poll[step], label: `poll ${step}`, poll: true }]);
     if (!s.alive) break;
-    if (step === 2) await flushCommands();
+    // Steps 2 and 5 finish a complete 3-frame poll message. Commands must only be injected at such a boundary:
+    // a command sent mid-message corrupts the framing and the treadmill answers with protocol errors (seen in a real log).
+    const boundary = step === 2 || step === 5;
+    if (boundary) {
+      if (S.stopSteps > 0) await runStopStep();
+      else if (step === 2) await flushCommands();
+    }
     step = (step + 1) % 6;
-    if (s.resetCycle) { s.resetCycle = false; step = 0; }
     next += POLL_PERIOD_MS;
     const wait = next - now();
     if (wait < -1000) next = now();           // fell behind: don't burst
-    await sleep(Math.max(15, wait));
+    // STOP pending and not yet at a boundary: finish the current poll message quickly instead of waiting 200 ms per frame
+    if (S.stopSteps > 0 && !boundary) { next = now(); await sleep(15); } else await sleep(Math.max(15, wait));
   }
   log('EVT', 'poll loop ended');
 }
@@ -711,6 +747,7 @@ async function flushCommands() {
     cmd.inclDirty = false;
     const v = clamp(r05(cmd.inclTarget), MIN_INC, MAX_INC);
     cmd.inclSentAt = now();
+    sess.ack = null; sess.lastSet = `set incline ${v.toFixed(1)}%`;
     await txBatch([
       { bytes: SET_HEADER, label: `set incline ${v.toFixed(1)}% hdr` },
       { bytes: buildSet(2, Math.round(v * 100)), label: `set incline ${v.toFixed(1)}% (${Math.round(v * 100)})` },
@@ -729,6 +766,7 @@ async function flushCommands() {
     cmd.lastSentMph = nextMph; cmd.lastSentAt = now();
     if (Math.abs(target - nextMph) < 0.05) cmd.speedDirty = false;
     const w = mphToWire(nextMph);
+    sess.ack = null; sess.lastSet = `set speed ${nextMph.toFixed(1)} mph`;
     await txBatch([
       { bytes: SET_HEADER, label: `set speed ${nextMph.toFixed(1)} mph hdr` },
       { bytes: buildSet(1, w), label: `set speed ${nextMph.toFixed(1)} mph (${w})` },
@@ -786,40 +824,78 @@ function adjIncline(delta) {
 }
 
 /* ---------- STOP ---------- */
-function stopBurst() {
-  if (!sess || !sess.alive) return;
-  const w = 0;
-  txBatch([
-    { bytes: SET_HEADER, label: 'STOP speed 0 hdr' },
-    { bytes: buildSet(1, w), label: 'STOP speed 0' },
-  ], { front: true, kind: 'stop' });
-  sess.resetCycle = true;
+/*
+ * Real-treadmill findings (from a field log):
+ *  - The T6.5S acknowledges every set command with ff 09 01 04 02 05 04 05 02 <status>. Status 02 = accepted.
+ *  - "speed 0" is answered with status 04 (rejected): the belt just keeps going. 0.5 mph is accepted.
+ *  So the default STOP slows the belt to the minimum speed. Only the safety key / console STOP actually stops it,
+ *  unless the experimental stop-mode packet turns out to work (Debug -> STOP method).
+ */
+function waitAck(ms) {
+  return (async () => {
+    const t = now();
+    while (now() - t < ms) {
+      if (sess && sess.ack != null) return sess.ack;
+      await sleep(15);
+    }
+    return null;
+  })();
+}
+
+async function sendSpeedStop(mph, label) {
+  sess.ack = null; sess.lastSet = label;
+  await txBatch([
+    { bytes: SET_HEADER, label: `${label} hdr` },
+    { bytes: buildSet(1, mphToWire(mph)), label: `${label} (${mphToWire(mph)})` },
+  ], { kind: 'stop' });
+  await waitNotify(300);
+  return waitAck(500);
+}
+
+// Runs at a poll-message boundary, once per call, until S.stopSteps hits 0.
+async function runStopStep() {
+  S.stopSteps--;
+  const m = cfg.stopMode;
+  let ok = false;
+  if (m === 'mode' && !S.modeRejected) {
+    sess.ack = null; sess.lastSet = 'STOP (stop-mode packet)';
+    await txBatch([
+      { bytes: STOP_MODE_HDR, label: 'STOP (stop-mode packet) hdr' },
+      { bytes: STOP_MODE_FRAME, label: 'STOP (stop-mode packet)' },
+    ], { kind: 'stop' });
+    await waitNotify(300);
+    const a = await waitAck(500);
+    if (a === 2) ok = true; else if (a != null) S.modeRejected = true;
+  } else if (m === 'zero') {
+    ok = (await sendSpeedStop(0, 'STOP speed 0')) === 2;
+  } else {
+    ok = (await sendSpeedStop(MIN_MPH, `STOP slow to ${MIN_MPH} mph`)) === 2;
+  }
+  if (ok) S.stopSteps = 0;                      // accepted: no need to repeat
+  if (S.stopSteps === 0) finishStop(ok);
+}
+
+function finishStop(ok) {
+  S.stopTimers.push(setTimeout(() => {
+    S.stopActive = false;
+    const r = reportedMph();
+    const mode = cfg.stopMode;
+    if (!ok) toast('STOP was NOT accepted by the treadmill! Use the console STOP or pull the safety key!', true, 9000);
+    else if (r != null && r > 0.6) toast(`Belt still reports ${r.toFixed(1)} mph. Pull the safety key / console STOP!`, true, 9000);
+    else if (mode !== 'zero') toast(r != null && r < 0.2 ? 'Stopped' : 'Slowed to minimum speed. Pull the safety key or press the console STOP to stop the belt.', true, 9000);
+  }, 1500));
 }
 
 function emergencyStop() {
-  log('EVT', 'STOP pressed');
-  cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = 0; cmd.lastSentAt = now();
-  S.stopActive = true; S.stopWarn = false;
+  log('EVT', `STOP pressed (method ${cfg.stopMode})`);
+  cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = null; cmd.lastSentAt = 0;
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
   // purge any queued (not yet written) speed commands so none can follow the stop
   for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
-  if (!sess || !sess.alive || !sess.polling) {
-    if (sess && sess.alive) { stopBurst(); toast('STOP sent (still initializing)', false, 2500); }
-    else toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000);
-    S.stopTimers.push(setTimeout(() => { S.stopActive = false; }, 3500));
-    return;
-  }
-  stopBurst();
-  [400, 1000].forEach((ms) => S.stopTimers.push(setTimeout(stopBurst, ms)));
-  S.stopTimers.push(setTimeout(() => {
-    const r = reportedMph();
-    if (r != null && r > 0.3) {
-      S.stopWarn = true; stopBurst();
-      toast(`Belt still reports ${r.toFixed(1)} mph. Use the console STOP or the safety key!`, true, 6000);
-    }
-  }, 3000));
-  S.stopTimers.push(setTimeout(() => { S.stopActive = false; }, 3500));
-  toast('STOP sent', false, 1800);
+  if (!sess || !sess.alive) { toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000); return; }
+  if (!sess.polling) { toast('Still initializing: use the console STOP or pull the safety key!', true, 6000); return; }
+  S.stopActive = true; S.modeRejected = false; S.stopSteps = 4;
+  toast('STOP sent. Waiting for the treadmill to confirm…', false, 2500);
   render();
 }
 
@@ -921,6 +997,11 @@ $('cfgProfile').value = cfg.profile;
 $('cfgChecksum').value = cfg.checksum;
 $('cfgWire').value = cfg.wire;
 $('cfgInitDelay').value = cfg.initDelay;
+if (!STOP_SUB[cfg.stopMode]) cfg.stopMode = 'min';
+$('cfgStop').value = cfg.stopMode;
+const syncStopSub = () => { $('stopSub').textContent = STOP_SUB[cfg.stopMode]; };
+syncStopSub();
+$('cfgStop').addEventListener('change', (e) => { cfg.stopMode = e.target.value; saveCfg(); syncStopSub(); log('EVT', `STOP method -> ${cfg.stopMode}`); });
 function syncAllowZero() {
   $('cfgAllowZero').setAttribute('aria-pressed', String(cfg.allowZero));
   $('cfgAllowZero').textContent = `Allow speed commands while belt reads 0: ${cfg.allowZero ? 'ON' : 'OFF'}`;
