@@ -43,7 +43,7 @@ The **Routine** card (under the status bar) holds your saved routines. **EDIT / 
 
 - **Intervals:** an optional warm-up, a list of steps (seconds, speed, incline) repeated N times, and an optional cool-down.
 - **Random:** a bounded random walk. Every 30-75 s (you choose) speed and incline move by at most a set amount and bounce off the range edges, so the speed never jumps around wildly. The plan is generated up front from a seed (shown in the debug log), so a run can be reproduced.
-- Four templates are built in (walk/jog intervals, hill climb, pyramid, random walk). Edit them, duplicate them, or build your own. **PREVIEW PLAN** shows what a routine will do. **EXPORT / IMPORT** copies a routine as text so you can back it up or share it.
+- Five templates are built in (walk/jog intervals, hill climb, pyramid, random walk, 90-min hike). Edit them, duplicate them, or build your own. **PREVIEW PLAN** shows what a routine will do. **EXPORT / IMPORT** copies a routine as text so you can back it up or share it.
 - Every value is clamped to the app limits (0.5-10 mph, 0-10 %), and speed changes ramp at 0.5 mph per step (about one step per 1.2 s), so a big change takes a few seconds. A step's time includes its ramp.
 - If the belt is stopped, START ROUTINE first starts it (with the usual countdown), then begins. If the belt is already running there's a 3-second "routine starts in" countdown.
 - **At the end** the routine can stop the belt (pause, like STOP). Switch that off in the editor to leave it running.

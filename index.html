@@ -503,7 +503,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.4';
+const VERSION = '0.5.5';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1372,6 +1372,8 @@ const TEMPLATES = [
     steps: [3.0, 3.5, 4.0, 4.5, 4.0, 3.5, 3.0].map((m, i) => ({ label: `Level ${i + 1}`, sec: 90, mph: m, inc: 1 })) },
   { name: 'Random walk', type: 'random', warmup: { sec: 180, mph: 3.0, inc: 0 }, cooldown: { sec: 180, mph: 2.0, inc: 0 },
     rnd: { minMph: 3.0, maxMph: 5.5, minInc: 0, maxInc: 4, chgMin: 30, chgMax: 75, stepMph: 0.8, stepInc: 1.5, totalSec: 1200 } },
+  { name: '90-min hike (random)', type: 'random', warmup: { sec: 120, mph: 3.0, inc: 0 }, cooldown: { sec: 120, mph: 3.0, inc: 0 },
+    rnd: { minMph: 3.0, maxMph: 3.5, minInc: 0, maxInc: 10, chgMin: 120, chgMax: 120, stepMph: 0.5, stepInc: 4, totalSec: 5160 } },
 ];
 
 const RTS = { list: [], sel: null };
