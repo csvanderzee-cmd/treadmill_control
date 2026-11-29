@@ -502,7 +502,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1105,7 +1105,7 @@ function finishStop(ok) {
 
 function emergencyStop(reason) {
   log('EVT', `STOP pressed (method ${cfg.stopMode})${reason ? ' [' + reason + ']' : ''}`);
-  routineAbort('STOP pressed');
+  routineAbort(reason === 'END ROUTINE' ? 'ended by you (belt stopped)' : 'STOP pressed');
   cancelCountdown('STOP pressed'); if (S.start) { log('EVT', 'START aborted by STOP'); S.start = null; }
   cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = null; cmd.lastSentAt = 0;
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
@@ -1244,7 +1244,7 @@ function finishStart(ok, name) {
  *  ROUTINES: fixed intervals or a bounded random walk
  *  Every target goes through the same clamps and ramping as manual taps (<= 0.5 mph per command, one command per
  *  poll cycle). A routine halts, with an alarm, when the link drops, data goes stale, the belt stops, or the treadmill's
- *  speed/incline no longer matches what was sent (e.g. changed on the console). A manual tap pauses it; STOP aborts it.
+ *  speed/incline no longer matches what was sent (e.g. changed on the console). A manual tap overrides until the next step; STOP / END ROUTINE abort it and pause the belt.
  * ===================================================================== */
 const RT_KEY = 'treadmill-remote-routines-v1';
 const TIME_SCALE = Math.max(1, Number(cfg.routineScale) || 1);      // test hook only: >1 runs routine clocks faster
@@ -1405,7 +1405,7 @@ function routineBegin() {
   if (isRunning(rep.state)) {
     R.state = 'countdown';
     openCountdown({ check: false, seconds: 3, title: 'Routine starts in', msg: 'The routine now controls speed and incline.',
-      sub: 'Tap CANCEL or STOP to abort. Any manual speed or incline tap pauses the routine.', onDone: routineGo });
+      sub: 'Tap CANCEL or STOP to abort. A manual speed or incline tap overrides until the next step.', onDone: routineGo });
   } else if (canStart()) {
     R.state = 'countdown'; R.waitBelt = true;
     if (!openCountdown({ title: 'Belt and routine start in' })) { R.state = 'idle'; R.waitBelt = false; }
@@ -1425,7 +1425,7 @@ function routineApply(st) {
   if (ri == null || Math.abs(ri - st.inc) >= 0.05 || cmd.inclTarget !== st.inc) { cmd.inclTarget = st.inc; cmd.inclDirty = true; cmd.inclTouch = now(); }
 }
 function enterStep(i) {
-  const st = R.plan[i]; R.idx = i; R.stepEl = 0;
+  const st = R.plan[i]; R.idx = i; R.stepEl = 0; R.manual = false;
   routineApply(st);
   log('EVT', `ROUTINE step ${i + 1}/${R.plan.length} "${st.label}" ${st.sec}s -> ${st.mph.toFixed(1)} mph, ${st.inc.toFixed(1)} %`);
   if (i > 0) beep([740]);
@@ -1483,7 +1483,7 @@ function routineResume() {
   if (R.state !== 'paused' && R.state !== 'halted') return;
   if (!(sess && sess.alive && sess.polling && fresh())) { toast('Not connected', true); return; }
   if (!isRunning(rep.state)) { toast('The belt is not running. Press START BELT first, then resume.', true, 5000); return; }
-  R.state = 'running'; R.reason = ''; R.lastTick = now();
+  R.state = 'running'; R.reason = ''; R.manual = false; R.lastTick = now();
   R.staleSince = R.stoppedSince = R.spdSince = R.incSince = 0; cmd.lastSentMph = null; R.expMph = reportedMph();
   log('EVT', `ROUTINE resumed at step ${R.idx + 1}`);
   routineApply(R.plan[R.idx]);
@@ -1505,8 +1505,12 @@ function routineAbort(why, quiet) {
   render();
 }
 function routineManual() {
-  if (R.state === 'running') routinePause('manual speed/incline change');
-  else if (R.state === 'countdown') routineAbort('manual change');
+  // A manual tap during a running routine is a temporary override: the timer keeps running and the next step
+  // takes over again. (Use PAUSE to freeze the routine.)
+  if (R.state === 'running') {
+    if (!R.manual) { log('EVT', 'ROUTINE manual override (routine keeps running; next step takes over)'); toast('Manual change. The next routine step takes over again.', false, 3000); }
+    R.manual = true; render();
+  } else if (R.state === 'countdown') routineAbort('manual change');
 }
 
 /* ---------- main-screen card and bar ---------- */
@@ -1529,7 +1533,7 @@ function renderRoutine() {
   const done = R.plan.slice(0, R.idx).reduce((a, x) => a + x.sec, 0) + (R.state === 'countdown' ? 0 : Math.min(R.stepEl, st.sec));
   const total = planTotal(R.plan);
   $('rbTitle').textContent = R.state === 'countdown' ? `${R.rt.name}: starting…` : `${R.rt.name} · step ${R.idx + 1}/${n} · ${st.label}`;
-  $('rbMsg').textContent = R.state === 'paused' ? `PAUSED: ${R.reason}` : R.state === 'halted' ? `HALTED: ${R.reason}` : '';
+  $('rbMsg').textContent = R.state === 'paused' ? `PAUSED: ${R.reason}` : R.state === 'halted' ? `HALTED: ${R.reason}` : R.manual ? 'Manual override: the next step takes over' : '';
   $('rbStepT').textContent = fmtT(R.state === 'countdown' ? st.sec : st.sec - R.stepEl);
   $('rbTotT').textContent = fmtT(total - done);
   const rm = reportedMph(), ri = reportedIncl();
@@ -1659,8 +1663,13 @@ $('btnReClose').addEventListener('click', closeEditor);
 $('btnRoutineStart').addEventListener('click', routineBegin);
 $('btnRPause').addEventListener('click', () => { if (R.state === 'running') routinePause('paused by you'); else routineResume(); });
 $('btnRSkip').addEventListener('click', routineSkip);
-$('btnREnd').addEventListener('click', () => routineAbort('ended by you'));
-window.__tr = { normalizeRoutine, buildPlan, routineSummary, R, RTS, TEMPLATES, fmtT };
+$('btnREnd').addEventListener('click', () => {
+  // END ROUTINE also stops the belt (same pause as STOP); during the start countdown there is no belt to stop yet.
+  if (R.state === 'countdown') { routineAbort('ended by you'); return; }
+  if (R.state === 'running' || R.state === 'paused' || R.state === 'halted') emergencyStop('END ROUTINE');
+  else routineAbort('ended by you');
+});
+window.__tr = { S, normalizeRoutine, buildPlan, routineSummary, R, RTS, TEMPLATES, fmtT };
 
 /* =====================================================================
  *  Wake lock

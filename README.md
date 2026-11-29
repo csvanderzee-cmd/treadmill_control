@@ -52,7 +52,8 @@ What a routine does when something goes wrong:
 
 | Situation | Result |
 |---|---|
-| You tap any speed or incline button | Routine **pauses** (RESUME continues it) |
+| You tap any speed or incline button | The routine **keeps running**: your change holds until the next step, which takes over again (use PAUSE to freeze the routine) |
+| You press END ROUTINE | Routine ends and the belt is paused (same as STOP) |
 | You press STOP | Routine ends and the belt is paused |
 | Bluetooth drops, no data for 5 s, the belt stops, or speed/incline no longer match what was sent (changed on the console) | Routine **halts** with a red banner and an alarm beep. RESUME works once the belt is running and the link is back |
 | The page is suspended (iPad screen locked) | Routine halts |
@@ -81,7 +82,7 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 
 - STOP works by writing Mode = 3 (pause). Speed 0 and the qz stop packet are rejected by the T6.5S.
 - When the belt is paused, START resumes it with one message (speed 1.0 mph + Mode = 2). The belt reports state 2 and runs normally (a 5+ minute run was logged).
-- From idle, START sends the qdomyos-zwift start sequence. The belt then reports state 10 and a counter that counts down from 180 once per second. What happens when it reaches zero has not been observed (the longest app-started run was about 20 s), so the first time you start from idle, watch the 3-minute mark. A routine will halt (and tell you) if the belt stops.
+- From idle, START sends the qdomyos-zwift start sequence. The belt then reports state 10 and a counter that counts down from 180 once per second. At zero it switches to the normal running state and the belt keeps going (confirmed in a 5-minute routine run: no stop at 3 minutes).
 - A dropped Bluetooth link does not stop the belt.
 
 ## Protocol notes (from qdomyos-zwift)
