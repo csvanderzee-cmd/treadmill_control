@@ -52,7 +52,7 @@ What a routine does when something goes wrong:
 
 | Situation | Result |
 |---|---|
-| You tap any speed or incline button | The routine **keeps running** with your adjustment: the difference to the plan is added to this step and every following step (e.g. +0.5 mph). **RESET TO PLAN** removes it. Use PAUSE to freeze the routine |
+| You tap any speed or incline button | The routine **keeps running**. Your change holds for the rest of the current step; the next step goes back to the plan values. **RESET TO PLAN** undoes it early. Use PAUSE to freeze the routine |
 | You press END ROUTINE | Routine ends and the belt is paused (same as STOP) |
 | You press STOP | Routine ends and the belt is paused |
 | Bluetooth drops, no data for 5 s, the belt stops, or speed/incline no longer match what was sent (changed on the console) | Routine **halts** with a red banner and an alarm beep. RESUME works once the belt is running and the link is back |
