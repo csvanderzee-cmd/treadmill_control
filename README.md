@@ -12,10 +12,10 @@ That is what the debug log is for.
 ## ⚠️ Safety first
 
 - **Keep the physical safety key clipped to you at all times.** It is your real emergency stop. The on-screen STOP
-  button only slows the belt to 0.5 mph (the treadmill refuses speed 0 over Bluetooth). It is a convenience, not a safety device, and Bluetooth can fail.
+  sends the same pause command as the console STOP button (confirmed on a T6.5S), but it travels over Bluetooth and can fail. It is a convenience, not a safety device.
 - If the Bluetooth connection drops, **the belt keeps running at its last speed.** The app shows a red banner, but
   you must use the console or the safety key to stop.
-- Start the belt **from the treadmill console**. The app deliberately won't send speed commands while the belt reads 0.
+- The belt only starts when you press **START BELT** and a countdown finishes (CANCEL or STOP aborts it), or from the treadmill console. The app won't send speed commands while the belt reads 0.
 - Try it at walking speed first, with the incline flat.
 - Limits enforced by the app: speed 0.5–10 mph, incline 0–10 %, and no single speed command changes the speed by
   more than 1 mph. Presets ramp in 0.5 mph steps, about one per second.
@@ -32,9 +32,9 @@ or the connection will fail.
 2. Wake the treadmill console and clip on the safety key.
 3. Tap **Connect** and pick the treadmill. If nothing matches, turn on **Show all devices** and try again.
 4. Wait for **Connected**. The init sequence takes about 10 s. The big numbers show the live speed (mph) and incline (%). The **BELT** chip next to the status shows what the treadmill itself reports: IDLE (not started), RUNNING, or STOPPED.
-5. Start the belt from the console, then use the buttons: speed ±0.1 / ±0.5, incline ±0.5 / ±1, presets
+5. Press **START BELT** (shown while the belt is IDLE or STOPPED; there's a countdown and a CANCEL button) or start from the console, then use the buttons: speed ±0.1 / ±0.5, incline ±0.5 / ±1, presets
    (Walk 3.0 / Jog 5.0 / Run 6.5 mph, incline 0 / 3 / 6 %).
-6. **STOP** (always visible at the bottom) **slows the belt to the 0.5 mph minimum. It does not stop it.** The T6.5S rejects a speed of 0 (confirmed from a real log), so only the **safety key or the console STOP button** actually halts the belt. The app tells you whether the treadmill accepted the command.
+6. **STOP** (always visible at the bottom) writes the treadmill's pause mode, the same as the console STOP, and checks that the belt state really leaves RUNNING. If the treadmill refuses, it falls back to slowing the belt to the 0.5 mph minimum and tells you so.
 7. If the link drops, tap **Reconnect** (retries the same device) or **Pick device**.
 
 The screen wake lock is requested so the iPad doesn't sleep mid-run. If Bluefy doesn't support it, set
@@ -50,7 +50,9 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 | **Protocol profile**: v81 / v83 / v81 Miles | qdomyos-zwift has three T6.5S profiles with different init bytes. If the wrong one is used, the treadmill may connect but never answer. Try the others (reconnect after changing). |
 | **Checksum** | Default is the sum of bytes 6–13 (matches qz's init packets). The alternative reproduces qz's T6.5S formula (`lo + 0x12`), which looks like a bug in qz but may be what the firmware tolerates. |
 | **Speed unit on the wire** | km/h ×100 per qz. If the readout is 1.6× off versus the console, switch to mph. The panel shows the raw numbers. |
-| **STOP method** | Default *Slow to 0.5 mph*. *Experimental: pause mode* writes the treadmill's Mode field (3 = pause, which is what the console STOP does; then 1 = idle), checks that the belt state really leaves RUNNING, and otherwise falls back to slowing down. The qdomyos-zwift stop packet and *Speed 0* are kept only for testing: a T6.5S rejects both (confirmed from real logs). |
+| **STOP method** | Default *Pause mode*: writes Mode=3 (what the console STOP does), then Mode=1, verifies the belt state, else slows to 0.5 mph. The qdomyos-zwift stop packet and *Speed 0* are kept only for testing: a T6.5S rejects both (confirmed from real logs). |
+| **START method** | *Auto*: if the belt is paused it resumes at 1.0 mph (speed + Mode=2 in one message), otherwise it sends the qdomyos-zwift start sequence. The sequence includes a console unit flag, so the default is the *imperial* variant (mph, starts at 1.0 mph, the same as your console); *metric* is available. *Mode=2 only* resumes at whatever speed the treadmill remembers: use with care. Every start is verified by the belt state reaching RUNNING. |
+| **Start countdown** | 3 to 10 s before the belt is told to start. |
 | **Allow commands while belt reads 0** | Off by default. Can start a stopped belt. Leave off unless asked. |
 
 ## Protocol notes (from qdomyos-zwift)

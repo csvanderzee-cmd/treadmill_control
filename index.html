@@ -54,6 +54,24 @@
   .belt.run { background: #11471f; color: #9bf0b3; }
   .belt.stop { background: #6b1512; color: #ffb4b0; }
   .belt.idle { background: #2b3544; color: var(--text); }
+  .belt.starting { background: #5a4510; color: #ffe29a; }
+  .startrow { margin-bottom: 12px; }
+  .startrow[hidden] { display: none; }
+  #btnStart {
+    width: 100%; min-height: 96px; border-radius: 18px; border: 2px solid #2fbf63; background: #146b35; color: #eafff1;
+    font-size: 36px; font-weight: 900; letter-spacing: .08em;
+  }
+  #btnStart small { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; opacity: .9; }
+  #btnStart:active { background: #1c8a45; }
+  #startOverlay {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 20; background: #05080cf2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px;
+  }
+  #startOverlay[hidden] { display: none; }
+  #startOverlay .big { font-size: clamp(110px, 28vh, 260px); font-weight: 900; line-height: 1; color: #ffd24a; }
+  #startOverlay .msg { font-size: 26px; font-weight: 700; max-width: 760px; }
+  #startOverlay .msg small { display: block; font-weight: 400; font-size: 18px; color: var(--muted); margin-top: 8px; }
+  #btnCancelStart { min-height: 96px; width: min(560px, 90vw); border-radius: 18px; border: 2px solid #fff6; background: #2b3544; color: #fff; font-size: 34px; font-weight: 800; }
   .spacer { flex: 1; }
   .tag { color: var(--muted); font-size: 14px; }
   .tbtn {
@@ -165,6 +183,10 @@
     <button id="btnRepick">Pick device</button>
   </div>
 
+  <div id="startRow" class="startrow" hidden>
+    <button id="btnStart">START BELT<small>countdown first, then the belt starts at about 1 mph</small></button>
+  </div>
+
   <main>
     <section class="panel" id="pSpeed">
       <div class="lbl">Speed</div>
@@ -226,11 +248,22 @@
         </label>
         <label>STOP method
           <select id="cfgStop">
-            <option value="min">Slow to 0.5 mph (accepted by the T6.5S)</option>
-            <option value="pause">Experimental: pause mode (Mode=3, then 1), else slow to 0.5</option>
+            <option value="min">Slow to 0.5 mph only</option>
+            <option value="pause">Pause mode (Mode=3, then 1), else slow to 0.5 (default; works on the T6.5S)</option>
             <option value="mode">qz stop packet (rejected by the T6.5S), then slow to 0.5</option>
             <option value="zero">Speed 0 (the T6.5S rejects this)</option>
           </select>
+        </label>
+        <label>START method
+          <select id="cfgStart">
+            <option value="auto">Auto: paused = resume at 1 mph, else qz start (imperial)</option>
+            <option value="qzmiles">qz start sequence, imperial console (mph)</option>
+            <option value="qzv81">qz start sequence, metric console (km/h)</option>
+            <option value="resume">Mode=2 only (resumes at the treadmill's own speed)</option>
+          </select>
+        </label>
+        <label>Start countdown (s)
+          <input id="cfgCountdown" type="number" min="3" max="10" step="1" style="width:90px">
         </label>
         <label>Init gap (ms)
           <input id="cfgInitDelay" type="number" min="0" max="2000" step="50" style="width:110px">
@@ -252,8 +285,14 @@
   </details>
 </div>
 
-<div class="stopbar">
+<div class="stopbar" id="stopbar">
   <button id="btnStop">STOP<small id="stopSub"></small></button>
+</div>
+<div id="startOverlay" hidden>
+  <div class="msg">Belt starting in</div>
+  <div class="big" id="startCount">5</div>
+  <div class="msg">Stand on the side rails and clip on the safety key.<small>Tap CANCEL or STOP to abort.</small></div>
+  <button id="btnCancelStart">CANCEL</button>
 </div>
 <div id="toast"></div>
 
@@ -355,6 +394,23 @@ const PROTO = {
     "00 12 02 04 02 0f 04 0f 02 00 09 00 00 00 00 00 00 00 00 40",
     "ff 01 5e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
   ],
+  // qz start sequences for the T6.5S (src/devices/proformtreadmill, requestStart block). Message 1 (start1-3) sets workout
+  // parameters incl. the console unit flag (miles variant: imperial, v81 variant: metric); message 2 (start4-5) writes
+  // speed + incline + Mode=0x0a. Imperial start speed is 1.0 mph (a0 00), metric 2.0 km/h (c8 00).
+  start_miles: [
+    "fe 02 20 03",
+    "00 12 02 04 02 1c 04 1c 02 09 00 00 40 02 18 40 00 00 80 30",
+    "ff 0e 2a 00 00 c7 20 58 02 00 b4 00 58 02 00 ee 00 00 00 00",
+    "fe 02 11 02",
+    "ff 11 02 04 02 0d 04 0d 02 02 03 10 a0 00 00 00 0a 00 d2 00",
+  ],
+  start_v81: [
+    "fe 02 20 03",
+    "00 12 02 04 02 1c 04 1c 02 09 00 00 40 02 18 40 00 00 80 ca",
+    "ff 0e 05 00 00 c7 20 58 02 01 b4 00 58 02 00 64 00 00 00 00",
+    "fe 02 11 02",
+    "ff 11 02 04 02 0d 04 0d 02 02 03 10 c8 00 00 00 0a 00 fa 00",
+  ],
   poll: [
     "fe 02 19 03",
     "00 12 02 04 02 15 04 15 02 00 0f 80 0a 41 00 00 00 00 00 00",
@@ -365,7 +421,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -383,7 +439,7 @@ const STOP_SUB = {
   min: 'slows the belt to 0.5 mph • pull the safety key to fully stop',
   zero: 'sends speed 0 (this treadmill rejects it) • the safety key is your real stop',
   mode: 'qz stop packet (rejected by the T6.5S), then slows to 0.5 mph • the safety key is your real stop',
-  pause: 'experimental: pause mode, else slows to 0.5 mph • the safety key is your real stop',
+  pause: 'pauses the belt like the console STOP, else slows to 0.5 mph • the safety key is your real stop',
 };
 
 /* ---------- helpers ---------- */
@@ -398,7 +454,7 @@ const now = () => performance.now();
 
 /* ---------- persisted config ---------- */
 const CFG_KEY = 'treadmill-remote-cfg-v1';
-const cfg = { profile: 'v81', checksum: 'full', wire: 'kmh', initDelay: 400, allowZero: false, stopMode: 'min' };
+const cfg = { profile: 'v81', checksum: 'full', wire: 'kmh', initDelay: 400, allowZero: false, stopMode: 'pause', startMode: 'auto', startCountdown: 5 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { /* ignore */ }
 if (!PROTO[cfg.profile]) cfg.profile = 'v81';
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
@@ -469,7 +525,7 @@ const cmd = {
   speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
   inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
 };
-const S = { stopActive: false, stopSteps: 0, modeRejected: false, pauseIdx: 0, verify: null, rush: false, stopTimers: [] };
+const S = { stopActive: false, stopSteps: 0, modeRejected: false, pauseIdx: 0, verify: null, rush: false, stopTimers: [], start: null };
 
 function resetCmd() {
   Object.assign(cmd, { speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
@@ -507,7 +563,7 @@ async function pump() {
     while (txq.length) {
       const j = txq.shift();
       let ok = true;
-      if (j.kind === 'speedcmd' && S.stopActive) {
+      if ((j.kind === 'speedcmd' || j.kind === 'start') && S.stopActive) {
         log('WARN', `dropped queued speed command (STOP active): ${j.label}`);
         ok = false;
       } else if (!sess || !sess.alive || !sess.chW) {
@@ -674,7 +730,7 @@ function onGattDisconnected() {
   const wasUp = sess && sess.alive;
   teardownSession();
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
-  S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false;
+  S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false; S.start = null; cancelCountdown('disconnected');
   resetCmd();
   updateConnectButton();
   if (userDisc) { userDisc = false; setPill('', 'Disconnected'); return; }
@@ -691,7 +747,7 @@ async function startSession() {
   teardownSession();
   const s = sess = { id, alive: true, polling: false, failed: false, chW: null, chN: null, wMode: 'legacy', rxWaiters: [], resetCycle: false };
   rep.t = 0; rep.speedRaw = rep.inclRaw = rep.state = null;
-  resetCmd(); S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false;
+  resetCmd(); S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false; S.start = null; cancelCountdown('disconnected');
   hideBanner(); setPill('connecting', 'Connecting…'); updateConnectButton();
   requestWake();
   try {
@@ -748,6 +804,7 @@ async function pollLoop(s) {
     const boundary = step === 2 || step === 5;
     if (boundary) {
       if (S.stopSteps > 0) { S.rush = false; await runStopStep(); }
+      else if (S.start) await runStartStep();
       else if (step === 2) await flushCommands();
     }
     step = (step + 1) % 6;
@@ -812,7 +869,7 @@ function requestSpeed(mph, fromDelta) {
   if (S.stopActive) { toast('Stopping… wait a moment', true); return; }
   const rep0 = reportedMph();
   if (!cfg.allowZero && (rep0 == null || rep0 < 0.2) && cmd.speedTarget == null) {
-    toast(rep0 == null ? 'No speed data from the treadmill yet' : 'Belt is stopped. Start it from the console first.', true, 3500);
+    toast(rep0 == null ? 'No speed data from the treadmill yet' : 'Belt is stopped. Press START (or start it from the console) first.', true, 3500);
     return;
   }
   let target = clamp(r1(mph), MIN_MPH, MAX_MPH);
@@ -951,15 +1008,128 @@ function finishStop(ok) {
 
 function emergencyStop() {
   log('EVT', `STOP pressed (method ${cfg.stopMode})`);
+  cancelCountdown('STOP pressed'); if (S.start) { log('EVT', 'START aborted by STOP'); S.start = null; }
   cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = null; cmd.lastSentAt = 0;
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
   // purge any queued (not yet written) speed commands so none can follow the stop
-  for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
+  for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd' || txq[i].kind === 'start') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
   if (!sess || !sess.alive) { toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000); return; }
   if (!sess.polling) { toast('Still initializing: use the console STOP or pull the safety key!', true, 6000); return; }
   S.stopActive = true; S.modeRejected = false; S.pauseIdx = 0; S.verify = null; S.rush = true;
   S.stopSteps = cfg.stopMode === 'pause' ? 18 : 4;     // boundaries come every ~0.6 s; the pause flow needs up to ~11 s
   toast('STOP sent. Waiting for the treadmill to confirm…', false, 2500);
+  render();
+}
+
+
+/* =====================================================================
+ *  START
+ *  Same field model as the Mode write used by STOP. Two routes, both verified by the belt state reaching RUNNING (2):
+ *   - resume (belt paused, state 3): write speed = 1.0 mph and Mode = 2 in ONE message, so it cannot resume at an old fast speed
+ *   - qz start sequence (from idle, or if resume is rejected): the 5-packet sequence qdomyos-zwift sends for the T6.5S
+ *  It always begins with an on-screen countdown that STOP or CANCEL aborts.
+ * ===================================================================== */
+const SET15_HEADER = Uint8Array.from([0xfe, 0x02, 0x0f, 0x02]);
+const START_VERIFY_MS = 10000;
+function buildKphModeSet(kphWire, mode) {
+  const f = new Uint8Array(20);
+  f.set([0xff, 0x0f, 0x02, 0x04, 0x02, 0x0b, 0x04, 0x0b, 0x02, 0x02, 0x01, 0x10, kphWire & 0xff, (kphWire >> 8) & 0xff, mode & 0xff, 0x00]);
+  let sum = 0;
+  for (let i = 6; i <= 15; i++) sum += f[i];
+  f[16] = sum & 0xff;
+  return f;
+}
+
+async function stepResume() {
+  const w = mphToWire(1.0);
+  sess.ack = null; sess.lastSet = 'START resume (speed 1.0 mph + Mode=2)';
+  await txBatch([
+    { bytes: SET15_HEADER, label: 'START resume hdr' },
+    { bytes: buildKphModeSet(w, 2), label: `START resume (speed ${w}, Mode=2)` },
+  ], { kind: 'start' });
+  await waitNotify(300);
+  return (await waitAck(500)) === 2;
+}
+async function stepBareMode() {
+  sess.ack = null; sess.lastSet = 'START Mode=2';
+  await txBatch([
+    { bytes: SET_HEADER, label: 'START Mode=2 hdr' },
+    { bytes: buildModeSet(2), label: 'START Mode=2' },
+  ], { kind: 'start' });
+  await waitNotify(300);
+  return (await waitAck(500)) === 2;
+}
+async function stepQz(key) {
+  const q = PROTO[key].map(unhex);
+  sess.ack = null; sess.lastSet = 'START qz sequence (workout setup)';
+  await txBatch([
+    { bytes: q[0], label: 'START 1/5' }, { bytes: q[1], label: 'START 2/5' }, { bytes: q[2], label: 'START 3/5' },
+  ], { kind: 'start' });
+  await waitNotify(300);
+  sess.ack = null; sess.lastSet = 'START qz sequence (start)';
+  await txBatch([{ bytes: q[3], label: 'START 4/5' }, { bytes: q[4], label: 'START 5/5 (speed + incline + Mode=0x0a)' }], { kind: 'start' });
+  await waitNotify(300);
+  const a = await waitAck(600);
+  return a === null || a === 2;           // no ack seen: let the state check decide
+}
+
+function startPlan() {
+  const m = cfg.startMode, paused = rep.state === 3;
+  const resume = { name: 'resume at 1.0 mph', run: stepResume };
+  const qzMiles = { name: 'qz start sequence (imperial)', run: () => stepQz('start_miles') };
+  const qzV81 = { name: 'qz start sequence (metric)', run: () => stepQz('start_v81') };
+  if (m === 'resume') return [{ name: 'Mode=2 only', run: stepBareMode }];
+  if (m === 'qzv81') return [qzV81];
+  if (m === 'qzmiles') return [qzMiles];
+  return paused ? [resume, qzMiles] : [qzMiles];
+}
+
+let countTimer = 0, countLeft = 0;
+const counting = () => !$('startOverlay').hidden;
+function canStart() { return sess && sess.alive && sess.polling && fresh() && rep.state !== 2 && !S.stopActive && !S.start && !counting(); }
+function cancelCountdown(why) {
+  if (!counting()) return;
+  clearTimeout(countTimer); $('startOverlay').hidden = true;
+  log('EVT', `START cancelled (${why})`); toast('Start cancelled', false, 2000);
+}
+function openCountdown() {
+  if (!canStart()) { toast('Cannot start right now', true); return; }
+  countLeft = clamp(parseInt(cfg.startCountdown, 10) || 5, 3, 10);
+  $('startOverlay').style.bottom = ($('stopbar').offsetHeight || 140) + 'px';
+  $('startOverlay').hidden = false;
+  log('EVT', `START countdown ${countLeft}s (state ${rep.state})`);
+  const tick = () => {
+    $('startCount').textContent = String(countLeft);
+    if (countLeft <= 0) { $('startOverlay').hidden = true; beginStart(); return; }
+    countLeft--; countTimer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+function beginStart() {
+  if (!sess || !sess.alive || !sess.polling || S.stopActive) return;
+  S.start = { plan: startPlan(), idx: 0, verify: null, deadline: now() + 45000 };
+  log('EVT', `START begin (method ${cfg.startMode}, belt state ${rep.state}): ${S.start.plan.map((x) => x.name).join(' -> ')}`);
+  render();
+}
+async function runStartStep() {
+  const st = S.start;
+  if (st.verify) {
+    if (fresh() && rep.t > st.verify.at && rep.state === 2) { log('EVT', `belt is RUNNING after "${st.verify.name}"`); finishStart(true, st.verify.name); return; }
+    if (now() - st.verify.at < START_VERIFY_MS) return;          // keep polling; status replies come from polls
+    log('WARN', `"${st.verify.name}" was accepted but the belt state is still ${rep.state}`);
+    st.verify = null;
+  }
+  if (st.idx >= st.plan.length || now() > st.deadline) { finishStart(false); return; }
+  const step = st.plan[st.idx++];
+  log('EVT', `START attempt: ${step.name}`);
+  const ok = await step.run();
+  if (ok) st.verify = { at: now(), name: step.name };
+  else log('WARN', `"${step.name}" was rejected by the treadmill`);
+}
+function finishStart(ok, name) {
+  S.start = null;
+  if (ok) { cmd.lastSentMph = null; toast(`Belt started (${name})`, false, 5000); }
+  else toast('START failed: the treadmill did not start. Start it from the console.', true, 9000);
   render();
 }
 
@@ -997,6 +1167,8 @@ function render() {
   const bs = up && fresh() && BELT_STATE[rep.state] ? BELT_STATE[rep.state] : null;
   $('belt').textContent = bs ? `BELT: ${bs[0]}` : 'BELT: –';
   $('belt').className = 'pill belt' + (bs ? ' ' + bs[1] : '');
+  if (S.start) { $('belt').textContent = 'BELT: STARTING…'; $('belt').className = 'pill belt starting'; }
+  $('startRow').hidden = !(up && fresh() && (rep.state === 1 || rep.state === 3) && !S.start && !counting() && !S.stopActive);
 
   let sub = '';
   if (S.stopActive) sub = 'STOP sent…';
@@ -1032,6 +1204,8 @@ let stopPointerAt = 0;
 $('btnStop').addEventListener('pointerdown', (e) => { e.preventDefault(); stopPointerAt = now(); emergencyStop(); });
 $('btnStop').addEventListener('click', () => { if (now() - stopPointerAt > 700) emergencyStop(); });
 
+$('btnStart').addEventListener('click', openCountdown);
+$('btnCancelStart').addEventListener('click', () => cancelCountdown('cancel button'));
 $('btnAll').addEventListener('click', () => {
   showAll = !showAll;
   $('btnAll').setAttribute('aria-pressed', String(showAll));
@@ -1067,6 +1241,11 @@ $('cfgWire').value = cfg.wire;
 $('cfgInitDelay').value = cfg.initDelay;
 if (!STOP_SUB[cfg.stopMode]) cfg.stopMode = 'min';
 $('cfgStop').value = cfg.stopMode;
+if (!['auto', 'qzmiles', 'qzv81', 'resume'].includes(cfg.startMode)) cfg.startMode = 'auto';
+$('cfgStart').value = cfg.startMode;
+$('cfgCountdown').value = clamp(parseInt(cfg.startCountdown, 10) || 5, 3, 10);
+$('cfgStart').addEventListener('change', (e) => { cfg.startMode = e.target.value; saveCfg(); log('EVT', `START method -> ${cfg.startMode}`); });
+$('cfgCountdown').addEventListener('change', (e) => { cfg.startCountdown = clamp(parseInt(e.target.value, 10) || 5, 3, 10); e.target.value = cfg.startCountdown; saveCfg(); });
 const syncStopSub = () => { $('stopSub').textContent = STOP_SUB[cfg.stopMode]; };
 syncStopSub();
 $('cfgStop').addEventListener('change', (e) => { cfg.stopMode = e.target.value; saveCfg(); syncStopSub(); log('EVT', `STOP method -> ${cfg.stopMode}`); });
