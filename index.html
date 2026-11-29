@@ -503,7 +503,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1116,6 +1116,14 @@ function emergencyStop(reason) {
   for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd' || txq[i].kind === 'start') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
   if (!sess || !sess.alive) { toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000); return; }
   if (!sess.polling) { toast('Still initializing: use the console STOP or pull the safety key!', true, 6000); return; }
+  // The belt itself reports idle / stopped / no safety key: send nothing. The treadmill rejects
+  // Mode writes in that state, and the speed fallback would be accepted and could be left pending after a key re-insert.
+  if (fresh() && (rep.state === 1 || rep.state === 3 || rep.state === 8)) {
+    const lbl = beltLabel(rep.state)[0];
+    log('EVT', `STOP: belt already stopped (state ${rep.state} ${lbl}, speed ${reportedMph() == null ? '?' : reportedMph().toFixed(1)}); nothing sent`);
+    toast(rep.state === 8 ? 'The belt is stopped: the safety key is out.' : `The belt is already stopped (${lbl}).`, false, 5000);
+    render(); return;
+  }
   S.stopActive = true; S.modeRejected = false; S.pauseIdx = 0; S.verify = null; S.rush = true;
   S.stopSteps = cfg.stopMode === 'pause' ? 18 : 4;     // boundaries come every ~0.6 s; the pause flow needs up to ~11 s
   toast('STOP sent. Waiting for the treadmill to confirm…', false, 2500);
@@ -1445,7 +1453,7 @@ function routineTick() {
   if (!fresh()) { if (!R.staleSince) R.staleSince = t; if (t - R.staleSince > 5000) { routineHalt('No data from the treadmill.'); return; } } else R.staleSince = 0;
   if (fresh() && rep.state != null && !isRunning(rep.state)) {
     if (!R.stoppedSince) R.stoppedSince = t;
-    if (t - R.stoppedSince > 2000) { routineHalt('The belt is no longer running (stopped from the console?).'); return; }
+    if (t - R.stoppedSince > 2000) { routineHalt(rep.state === 8 ? 'The belt stopped: safety key pulled?' : 'The belt is no longer running (stopped from the console?).'); return; }
   } else R.stoppedSince = 0;
   const rs = reportedMph(), exp = cmd.lastSentMph != null ? cmd.lastSentMph : R.expMph;
   if (rs != null && exp != null && Math.abs(rs - exp) > 0.6) {

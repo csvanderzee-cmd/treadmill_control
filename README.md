@@ -83,6 +83,7 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 - STOP works by writing Mode = 3 (pause). Speed 0 and the qz stop packet are rejected by the T6.5S.
 - When the belt is paused, START resumes it with one message (speed 1.0 mph + Mode = 2). The belt reports state 2 and runs normally (a 5+ minute run was logged).
 - From idle, START sends the qdomyos-zwift start sequence. The belt then reports state 10 and a counter that counts down from 180 once per second. At zero it switches to the normal running state and the belt keeps going (confirmed in a 5-minute routine run: no stop at 3 minutes).
+- Pulling the safety key makes the belt report state 8 (NO SAFETY KEY) with speed 0. The treadmill then rejects Mode writes, so STOP sends nothing in that state (or when the belt already reports IDLE / STOPPED).
 - A dropped Bluetooth link does not stop the belt.
 
 ## Protocol notes (from qdomyos-zwift)
