@@ -260,6 +260,7 @@
     <div class="rb-btns">
       <button id="btnRPause" class="rbtn">PAUSE</button>
       <button id="btnRSkip" class="rbtn">SKIP STEP</button>
+      <button id="btnRReset" class="rbtn" hidden>RESET TO PLAN</button>
       <button id="btnREnd" class="rbtn end">END ROUTINE</button>
     </div>
   </div>
@@ -502,7 +503,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -969,6 +970,7 @@ function requestSpeed(mph, fromDelta) {
   let target = clamp(r1(mph), MIN_MPH, MAX_MPH);
   if (fromDelta != null && target !== mph) { /* clamped */ }
   cmd.speedTarget = target; cmd.speedDirty = true; cmd.lastTouch = now();
+  routineNoteManual('speed');
   render();
 }
 
@@ -987,6 +989,7 @@ function requestIncline(v) {
   if (!ready()) return;
   routineManual();
   cmd.inclTarget = clamp(r05(v), MIN_INC, MAX_INC); cmd.inclDirty = true; cmd.inclTouch = now();
+  routineNoteManual('incline');
   render();
 }
 function adjIncline(delta) {
@@ -1244,7 +1247,7 @@ function finishStart(ok, name) {
  *  ROUTINES: fixed intervals or a bounded random walk
  *  Every target goes through the same clamps and ramping as manual taps (<= 0.5 mph per command, one command per
  *  poll cycle). A routine halts, with an alarm, when the link drops, data goes stale, the belt stops, or the treadmill's
- *  speed/incline no longer matches what was sent (e.g. changed on the console). A manual tap overrides until the next step; STOP / END ROUTINE abort it and pause the belt.
+ *  speed/incline no longer matches what was sent (e.g. changed on the console). A manual tap becomes an adjustment kept for the rest of the routine; STOP / END ROUTINE abort it and pause the belt.
  * ===================================================================== */
 const RT_KEY = 'treadmill-remote-routines-v1';
 const TIME_SCALE = Math.max(1, Number(cfg.routineScale) || 1);      // test hook only: >1 runs routine clocks faster
@@ -1378,7 +1381,7 @@ const curRt = () => RTS.list.find((r) => r.id === RTS.sel) || RTS.list[0];
 
 /* ---------- engine ---------- */
 const R = { state: 'idle', rt: null, plan: [], idx: 0, stepEl: 0, lastTick: 0, seed: 0, reason: '', waitBelt: false,
-  staleSince: 0, stoppedSince: 0, spdSince: 0, incSince: 0, expMph: null };
+  staleSince: 0, stoppedSince: 0, spdSince: 0, incSince: 0, expMph: null, offMph: 0, offInc: 0 };
 const routineActive = () => R.state === 'running' || R.state === 'paused' || R.state === 'halted' || R.state === 'countdown';
 
 let actx = null;
@@ -1398,14 +1401,14 @@ function routineBegin() {
   const rt = curRt();
   R.rt = normalizeRoutine(rt); R.seed = (Math.random() * 4294967296) >>> 0; R.plan = buildPlan(R.rt, R.seed);
   if (!R.plan.length) { toast('This routine has no steps', true); return; }
-  R.idx = 0; R.stepEl = 0; R.reason = ''; R.waitBelt = false;
+  R.idx = 0; R.stepEl = 0; R.reason = ''; R.waitBelt = false; R.offMph = 0; R.offInc = 0;
   initAudio();
   log('EVT', `ROUTINE "${R.rt.name}" (${R.rt.type}) seed=${R.seed}, ${R.plan.length} steps, ${fmtT(planTotal(R.plan))}: ` +
     R.plan.map((st) => `${st.label} ${st.sec}s ${st.mph.toFixed(1)}mph/${st.inc.toFixed(1)}%`).join(' | '));
   if (isRunning(rep.state)) {
     R.state = 'countdown';
     openCountdown({ check: false, seconds: 3, title: 'Routine starts in', msg: 'The routine now controls speed and incline.',
-      sub: 'Tap CANCEL or STOP to abort. A manual speed or incline tap overrides until the next step.', onDone: routineGo });
+      sub: 'Tap CANCEL or STOP to abort. Manual speed/incline taps adjust the rest of the routine.', onDone: routineGo });
   } else if (canStart()) {
     R.state = 'countdown'; R.waitBelt = true;
     if (!openCountdown({ title: 'Belt and routine start in' })) { R.state = 'idle'; R.waitBelt = false; }
@@ -1419,15 +1422,18 @@ function routineGo() {
   enterStep(0);
   render();
 }
+const effMph = (st) => clamp(r1(st.mph + R.offMph), MIN_MPH, MAX_MPH);
+const effInc = (st) => clamp(r05(st.inc + R.offInc), MIN_INC, MAX_INC);
 function routineApply(st) {
-  cmd.speedTarget = st.mph; cmd.speedDirty = true; cmd.lastTouch = now();
+  const m = effMph(st), inc = effInc(st);
+  cmd.speedTarget = m; cmd.speedDirty = true; cmd.lastTouch = now();
   const ri = reportedIncl();
-  if (ri == null || Math.abs(ri - st.inc) >= 0.05 || cmd.inclTarget !== st.inc) { cmd.inclTarget = st.inc; cmd.inclDirty = true; cmd.inclTouch = now(); }
+  if (ri == null || Math.abs(ri - inc) >= 0.05 || cmd.inclTarget !== inc) { cmd.inclTarget = inc; cmd.inclDirty = true; cmd.inclTouch = now(); }
 }
 function enterStep(i) {
   const st = R.plan[i]; R.idx = i; R.stepEl = 0; R.manual = false;
   routineApply(st);
-  log('EVT', `ROUTINE step ${i + 1}/${R.plan.length} "${st.label}" ${st.sec}s -> ${st.mph.toFixed(1)} mph, ${st.inc.toFixed(1)} %`);
+  log('EVT', `ROUTINE step ${i + 1}/${R.plan.length} "${st.label}" ${st.sec}s -> ${effMph(st).toFixed(1)} mph, ${effInc(st).toFixed(1)} %` + (R.offMph || R.offInc ? ` (plan ${st.mph.toFixed(1)}/${st.inc.toFixed(1)} + your adjustment)` : ''));
   if (i > 0) beep([740]);
 }
 function routineTick() {
@@ -1505,12 +1511,25 @@ function routineAbort(why, quiet) {
   render();
 }
 function routineManual() {
-  // A manual tap during a running routine is a temporary override: the timer keeps running and the next step
-  // takes over again. (Use PAUSE to freeze the routine.)
-  if (R.state === 'running') {
-    if (!R.manual) { log('EVT', 'ROUTINE manual override (routine keeps running; next step takes over)'); toast('Manual change. The next routine step takes over again.', false, 3000); }
-    R.manual = true; render();
-  } else if (R.state === 'countdown') routineAbort('manual change');
+  if (R.state === 'countdown') routineAbort('manual change');
+}
+// Called after a manual speed/incline target was set while a routine runs: the difference to the plan becomes an
+// adjustment that applies to this step and all following ones (until reset or the routine ends).
+function routineNoteManual(kind) {
+  if (R.state !== 'running' && R.state !== 'paused') return;
+  const st = R.plan[R.idx];
+  if (kind === 'speed' && cmd.speedTarget != null) R.offMph = r1(cmd.speedTarget - st.mph);
+  if (kind === 'incline' && cmd.inclTarget != null) R.offInc = r05(cmd.inclTarget - st.inc);
+  R.manual = true;
+  log('EVT', `ROUTINE adjusted by you: ${R.offMph >= 0 ? '+' : ''}${R.offMph.toFixed(1)} mph, ${R.offInc >= 0 ? '+' : ''}${R.offInc.toFixed(1)} % vs plan (kept for the rest of the routine)`);
+  render();
+}
+function routineResetAdj() {
+  if (!(R.offMph || R.offInc)) return;
+  R.offMph = 0; R.offInc = 0; R.manual = false;
+  log('EVT', 'ROUTINE adjustments reset to plan');
+  if (R.state === 'running') routineApply(R.plan[R.idx]);
+  render();
 }
 
 /* ---------- main-screen card and bar ---------- */
@@ -1533,15 +1552,16 @@ function renderRoutine() {
   const done = R.plan.slice(0, R.idx).reduce((a, x) => a + x.sec, 0) + (R.state === 'countdown' ? 0 : Math.min(R.stepEl, st.sec));
   const total = planTotal(R.plan);
   $('rbTitle').textContent = R.state === 'countdown' ? `${R.rt.name}: starting…` : `${R.rt.name} · step ${R.idx + 1}/${n} · ${st.label}`;
-  $('rbMsg').textContent = R.state === 'paused' ? `PAUSED: ${R.reason}` : R.state === 'halted' ? `HALTED: ${R.reason}` : R.manual ? 'Manual override: the next step takes over' : '';
+  $('rbMsg').textContent = R.state === 'paused' ? `PAUSED: ${R.reason}` : R.state === 'halted' ? `HALTED: ${R.reason}` : (R.offMph || R.offInc) ? `Your adjustment: ${R.offMph >= 0 ? '+' : ''}${R.offMph.toFixed(1)} mph, ${R.offInc >= 0 ? '+' : ''}${R.offInc.toFixed(1)} % (kept for the rest)` : '';
   $('rbStepT').textContent = fmtT(R.state === 'countdown' ? st.sec : st.sec - R.stepEl);
   $('rbTotT').textContent = fmtT(total - done);
   const rm = reportedMph(), ri = reportedIncl();
-  $('rbNow').textContent = `now ${rm == null ? '--' : rm.toFixed(1)} mph / ${ri == null ? '--' : ri.toFixed(1)} %   →   ${st.mph.toFixed(1)} mph / ${st.inc.toFixed(1)} %`;
-  $('rbNext').textContent = nx ? `next: ${nx.label} ${nx.mph.toFixed(1)} mph / ${nx.inc.toFixed(1)} %` : 'last step';
+  $('rbNow').textContent = `now ${rm == null ? '--' : rm.toFixed(1)} mph / ${ri == null ? '--' : ri.toFixed(1)} %   →   ${effMph(st).toFixed(1)} mph / ${effInc(st).toFixed(1)} %`;
+  $('rbNext').textContent = nx ? `next: ${nx.label} ${effMph(nx).toFixed(1)} mph / ${effInc(nx).toFixed(1)} %` : 'last step';
   $('rbFill').style.width = `${Math.min(100, (done / total) * 100).toFixed(1)}%`;
   $('btnRPause').textContent = R.state === 'running' ? 'PAUSE' : 'RESUME';
   $('btnRPause').disabled = R.state === 'countdown';
+  $('btnRReset').hidden = !(R.offMph || R.offInc);
   $('btnRSkip').disabled = R.state === 'countdown' || R.state === 'halted';
 }
 
@@ -1600,7 +1620,7 @@ function openEditor() {
 }
 function closeEditor() { $('routineEditor').hidden = true; saveRoutines(); renderRoutine(); }
 
-let delArmed = 0;
+let delArmed = -1e9;
 $('reBody').addEventListener('input', (e) => {
   const f = e.target.dataset && e.target.dataset.f;
   if (!f) return;
@@ -1627,7 +1647,7 @@ $('reBody').addEventListener('click', (e) => {
   else if (act === 'del') {
     if (RTS.list.length < 2) { toast('Keep at least one routine', true); return; }
     if (now() - delArmed > 3000) { delArmed = now(); b.textContent = 'TAP AGAIN TO DELETE'; return; }
-    RTS.list = RTS.list.filter((r) => r.id !== rt.id); RTS.sel = RTS.list[0].id; delArmed = 0; touch();
+    RTS.list = RTS.list.filter((r) => r.id !== rt.id); RTS.sel = RTS.list[0].id; delArmed = -1e9; touch();
   }
   else if (act === 'addtpl') { const t = TEMPLATES[parseInt($('reTemplate').value, 10)]; const n = normalizeRoutine(Object.assign({}, JSON.parse(JSON.stringify(t)), { id: undefined })); RTS.list.push(n); RTS.sel = n.id; touch(); }
   else if (act === 'type') { rt.type = b.dataset.v; if (rt.type === 'intervals' && !rt.steps.length) rt.steps = [{ label: 'Step 1', sec: 60, mph: 3, inc: 0 }]; touch(); }
@@ -1663,6 +1683,7 @@ $('btnReClose').addEventListener('click', closeEditor);
 $('btnRoutineStart').addEventListener('click', routineBegin);
 $('btnRPause').addEventListener('click', () => { if (R.state === 'running') routinePause('paused by you'); else routineResume(); });
 $('btnRSkip').addEventListener('click', routineSkip);
+$('btnRReset').addEventListener('click', routineResetAdj);
 $('btnREnd').addEventListener('click', () => {
   // END ROUTINE also stops the belt (same pause as STOP); during the start countdown there is no belt to stop yet.
   if (R.state === 'countdown') { routineAbort('ended by you'); return; }
