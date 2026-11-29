@@ -354,6 +354,7 @@
       <div id="raw">raw: –</div>
       <div class="dbgrow">
         <button id="btnCopy" class="dbgbtn">Copy Log</button>
+        <button id="btnCopyShort" class="dbgbtn">Copy Short</button>
         <button id="btnClear" class="dbgbtn">Clear</button>
         <button id="btnPoll" class="dbgbtn" aria-pressed="true">Poll packets in view: ON</button>
         <span id="logCount" class="tag"></span>
@@ -503,7 +504,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.5';
+const VERSION = '0.5.6';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1851,11 +1852,19 @@ function logHeader() {
   ];
   return h.join('\n');
 }
-async function copyLog() {
-  const text = logHeader() + '\n' + logBuf.map(lineText).join('\n') + '\n';
+async function copyLog(short) {
+  let lines = logBuf, note = '';
+  if (short) {
+    // events only (no poll packets), last 600, plus the last 30 poll packets
+    const ev = logBuf.filter((e) => !e.poll).slice(-600);
+    const tail = logBuf.filter((e) => e.poll).slice(-30);
+    lines = ev.concat(tail).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    note = `(SHORT: ${ev.length} events, no poll packets, plus last ${tail.length} polls; ${logBuf.length} lines buffered)\n`;
+  }
+  const text = logHeader() + '\n' + note + lines.map(lineText).join('\n') + '\n';
   try {
     await navigator.clipboard.writeText(text);
-    toast(`Copied ${logBuf.length} log lines`);
+    toast(`Copied ${lines.length} log lines`);
   } catch (e) {
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -1863,10 +1872,11 @@ async function copyLog() {
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (e2) { /* ignore */ }
     ta.remove();
-    toast(ok ? `Copied ${logBuf.length} log lines` : 'Copy failed: select the log text and copy manually', !ok, 4000);
+    toast(ok ? `Copied ${lines.length} log lines` : 'Copy failed: select the log text and copy manually', !ok, 4000);
   }
 }
-$('btnCopy').addEventListener('click', copyLog);
+$('btnCopy').addEventListener('click', () => copyLog(false));
+$('btnCopyShort').addEventListener('click', () => copyLog(true));
 
 // misc
 document.addEventListener('gesturestart', (e) => e.preventDefault());
