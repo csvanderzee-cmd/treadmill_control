@@ -227,7 +227,8 @@
         <label>STOP method
           <select id="cfgStop">
             <option value="min">Slow to 0.5 mph (accepted by the T6.5S)</option>
-            <option value="mode">Experimental stop packet, then slow to 0.5</option>
+            <option value="pause">Experimental: pause mode (Mode=3, then 1), else slow to 0.5</option>
+            <option value="mode">qz stop packet (rejected by the T6.5S), then slow to 0.5</option>
             <option value="zero">Speed 0 (the T6.5S rejects this)</option>
           </select>
         </label>
@@ -364,7 +365,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -381,7 +382,8 @@ const STOP_MODE_FRAME = Uint8Array.from([0xff, 0x0f, 0x02, 0x04, 0x02, 0x0b, 0x0
 const STOP_SUB = {
   min: 'slows the belt to 0.5 mph • pull the safety key to fully stop',
   zero: 'sends speed 0 (this treadmill rejects it) • the safety key is your real stop',
-  mode: 'experimental stop packet, then slows to 0.5 mph • the safety key is your real stop',
+  mode: 'qz stop packet (rejected by the T6.5S), then slows to 0.5 mph • the safety key is your real stop',
+  pause: 'experimental: pause mode, else slows to 0.5 mph • the safety key is your real stop',
 };
 
 /* ---------- helpers ---------- */
@@ -467,7 +469,7 @@ const cmd = {
   speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
   inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
 };
-const S = { stopActive: false, stopSteps: 0, modeRejected: false, stopTimers: [] };
+const S = { stopActive: false, stopSteps: 0, modeRejected: false, pauseIdx: 0, verify: null, rush: false, stopTimers: [] };
 
 function resetCmd() {
   Object.assign(cmd, { speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
@@ -672,7 +674,7 @@ function onGattDisconnected() {
   const wasUp = sess && sess.alive;
   teardownSession();
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
-  S.stopActive = false; S.stopSteps = 0;
+  S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false;
   resetCmd();
   updateConnectButton();
   if (userDisc) { userDisc = false; setPill('', 'Disconnected'); return; }
@@ -689,7 +691,7 @@ async function startSession() {
   teardownSession();
   const s = sess = { id, alive: true, polling: false, failed: false, chW: null, chN: null, wMode: 'legacy', rxWaiters: [], resetCycle: false };
   rep.t = 0; rep.speedRaw = rep.inclRaw = rep.state = null;
-  resetCmd(); S.stopActive = false; S.stopSteps = 0;
+  resetCmd(); S.stopActive = false; S.stopSteps = 0; S.verify = null; S.rush = false;
   hideBanner(); setPill('connecting', 'Connecting…'); updateConnectButton();
   requestWake();
   try {
@@ -745,15 +747,16 @@ async function pollLoop(s) {
     // a command sent mid-message corrupts the framing and the treadmill answers with protocol errors (seen in a real log).
     const boundary = step === 2 || step === 5;
     if (boundary) {
-      if (S.stopSteps > 0) await runStopStep();
+      if (S.stopSteps > 0) { S.rush = false; await runStopStep(); }
       else if (step === 2) await flushCommands();
     }
     step = (step + 1) % 6;
     next += POLL_PERIOD_MS;
     const wait = next - now();
     if (wait < -1000) next = now();           // fell behind: don't burst
-    // STOP pending and not yet at a boundary: finish the current poll message quickly instead of waiting 200 ms per frame
-    if (S.stopSteps > 0 && !boundary) { next = now(); await sleep(15); } else await sleep(Math.max(15, wait));
+    // STOP just pressed and not yet at a boundary: finish the current poll message quickly instead of waiting 200 ms per
+    // frame. Only until the first stop step has run; after that the normal cadence applies (status replies come from polls).
+    if (S.rush && !boundary) { next = now(); await sleep(15); } else await sleep(Math.max(15, wait));
   }
   log('EVT', 'poll loop ended');
 }
@@ -868,11 +871,54 @@ async function sendSpeedStop(mph, label) {
   return waitAck(500);
 }
 
+/*
+ * Mode write (experimental). Field layout per the public iFit protocol docs and cross-checked against the logs:
+ *   payload = [write-bitmap length][bitmap bytes...][values in ascending field id][read-bitmap length 00]
+ *   speed = field 0 (bitmap 01), incline = field 1 (bitmap 02), Mode = field 12 (bitmap 00 10), 1 byte.
+ * Mode values match the state byte the treadmill reports: 1 = idle, 2 = active, 3 = paused.
+ * Writing Mode=3 is what the console STOP does. Checksum = sum of bytes 6..13 like every other command.
+ */
+const PAUSE_CANDIDATES = [3, 1];
+function buildModeSet(mode) {
+  const f = new Uint8Array(20);
+  f.set([0xff, 0x0d, 0x02, 0x04, 0x02, 0x09, 0x04, 0x09, 0x02, 0x02, 0x00, 0x10, mode & 0xff, 0x00]);
+  let sum = 0;
+  for (let i = 6; i <= 13; i++) sum += f[i];
+  f[14] = sum & 0xff;
+  return f;
+}
+async function sendModeStop(mode, label) {
+  sess.ack = null; sess.lastSet = label;
+  await txBatch([
+    { bytes: SET_HEADER, label: `${label} hdr` },
+    { bytes: buildModeSet(mode), label },
+  ], { kind: 'stop' });
+  await waitNotify(300);
+  return waitAck(500);
+}
+
 // Runs at a poll-message boundary, once per call, until S.stopSteps hits 0.
 async function runStopStep() {
   S.stopSteps--;
   const m = cfg.stopMode;
   let ok = false;
+  // A Mode write was accepted: keep polling (status only arrives in answer to polls) and watch for the belt to leave RUNNING.
+  if (S.verify) {
+    if (fresh() && rep.t > S.verify.at && rep.state !== 2) {
+      log('EVT', `belt state left RUNNING after Mode=${S.verify.mode} (now ${rep.state})`);
+      S.stopSteps = 0; S.verify = null; finishStop(true); return;
+    }
+    if (now() - S.verify.at < 2500) { if (S.stopSteps <= 0) finishStop(false); return; }
+    log('WARN', `Mode=${S.verify.mode} was accepted but the belt still reports RUNNING`);
+    S.verify = null;
+  }
+  if (m === 'pause' && S.pauseIdx < PAUSE_CANDIDATES.length) {
+    const mode = PAUSE_CANDIDATES[S.pauseIdx++];
+    const a = await sendModeStop(mode, `STOP set Mode=${mode}`);
+    if (a === 2) S.verify = { at: now(), mode };
+    if (S.stopSteps <= 0 && !S.verify) finishStop(false);
+    return;
+  }
   if (m === 'mode' && !S.modeRejected) {
     sess.ack = null; sess.lastSet = 'STOP (stop-mode packet)';
     await txBatch([
@@ -896,7 +942,7 @@ function finishStop(ok) {
     S.stopActive = false;
     const r = reportedMph();
     const mode = cfg.stopMode;
-    if (rep.state === 3 && fresh()) toast('Belt stopped (treadmill reports STOPPED)', false, 6000);
+    if ((rep.state === 3 || rep.state === 1) && fresh()) toast(`Belt stopped (treadmill reports ${rep.state === 3 ? 'STOPPED' : 'IDLE'})`, false, 6000);
     else if (!ok) toast('STOP was NOT accepted by the treadmill! Use the console STOP or pull the safety key!', true, 9000);
     else if (r != null && r > 0.6) toast(`Belt still reports ${r.toFixed(1)} mph. Pull the safety key / console STOP!`, true, 9000);
     else if (mode !== 'zero') toast(r != null && r < 0.2 ? 'Stopped' : 'Slowed to minimum speed. Pull the safety key or press the console STOP to stop the belt.', true, 9000);
@@ -911,7 +957,8 @@ function emergencyStop() {
   for (let i = txq.length - 1; i >= 0; i--) if (txq[i].kind === 'speedcmd') { const j = txq.splice(i, 1)[0]; if (j.done) j.done(false); }
   if (!sess || !sess.alive) { toast('NOT CONNECTED: use the console STOP or pull the safety key!', true, 6000); return; }
   if (!sess.polling) { toast('Still initializing: use the console STOP or pull the safety key!', true, 6000); return; }
-  S.stopActive = true; S.modeRejected = false; S.stopSteps = 4;
+  S.stopActive = true; S.modeRejected = false; S.pauseIdx = 0; S.verify = null; S.rush = true;
+  S.stopSteps = cfg.stopMode === 'pause' ? 18 : 4;     // boundaries come every ~0.6 s; the pause flow needs up to ~11 s
   toast('STOP sent. Waiting for the treadmill to confirm…', false, 2500);
   render();
 }

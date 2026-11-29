@@ -50,7 +50,7 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 | **Protocol profile**: v81 / v83 / v81 Miles | qdomyos-zwift has three T6.5S profiles with different init bytes. If the wrong one is used, the treadmill may connect but never answer. Try the others (reconnect after changing). |
 | **Checksum** | Default is the sum of bytes 6–13 (matches qz's init packets). The alternative reproduces qz's T6.5S formula (`lo + 0x12`), which looks like a bug in qz but may be what the firmware tolerates. |
 | **Speed unit on the wire** | km/h ×100 per qz. If the readout is 1.6× off versus the console, switch to mph. The panel shows the raw numbers. |
-| **STOP method** | Default *Slow to 0.5 mph*. *Experimental stop packet* first sends the "stop mode" message qdomyos-zwift uses for other iFit-family treadmills (never verified on a T6.5S; if the treadmill rejects it the app falls back to slowing down). *Speed 0* is kept only for testing. The treadmill rejects it. |
+| **STOP method** | Default *Slow to 0.5 mph*. *Experimental: pause mode* writes the treadmill's Mode field (3 = pause, which is what the console STOP does; then 1 = idle), checks that the belt state really leaves RUNNING, and otherwise falls back to slowing down. The qdomyos-zwift stop packet and *Speed 0* are kept only for testing: a T6.5S rejects both (confirmed from real logs). |
 | **Allow commands while belt reads 0** | Off by default. Can start a stopped belt. Leave off unless asked. |
 
 ## Protocol notes (from qdomyos-zwift)
