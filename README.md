@@ -55,6 +55,13 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 | **Start countdown** | 3 to 10 s before the belt is told to start. |
 | **Allow commands while belt reads 0** | Off by default. Can start a stopped belt. Leave off unless asked. |
 
+## Known behaviour (from field logs)
+
+- A belt started from the console reports state 2. A belt started by the app's qz start sequence reports state 10 (0x0a) and a
+  counter that counts down from 180 once per second. What the treadmill does when that counter reaches zero has not been
+  observed yet, so watch the belt (safety key on) for the first few app-started runs longer than 3 minutes.
+- STOP works by writing Mode = 3 (pause). Speed 0 and the qz stop packet are rejected by the T6.5S.
+
 ## Protocol notes (from qdomyos-zwift)
 
 - Service `00001533-1412-efde-1523-785feabcd123`; write `…1534…`; notify `…1535…`.

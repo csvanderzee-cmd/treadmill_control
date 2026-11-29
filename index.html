@@ -421,7 +421,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -520,7 +520,14 @@ let showAll = false;
 
 // last valid status packet. state: 1 = idle, 2 = running, 3 = stopped/paused (byte 6 of the status message's 2nd frame)
 const rep = { speedRaw: null, inclRaw: null, watts: null, state: null, t: 0 };
-const BELT_STATE = { 1: ['IDLE', 'idle'], 2: ['RUNNING', 'run'], 3: ['STOPPED', 'stop'] };
+// Seen in field logs: 1 idle, 2 running (console start), 3 stopped (after STOP), 10 (0x0a) running after the qz start sequence
+// (a workout started by the app). 4/7/8 are from the public protocol docs (summary, settings, safety key missing).
+const BELT_STATE = {
+  1: ['IDLE', 'idle'], 2: ['RUNNING', 'run'], 3: ['STOPPED', 'stop'], 4: ['SUMMARY', 'idle'], 7: ['SETTINGS', 'idle'],
+  8: ['NO SAFETY KEY', 'stop'], 10: ['RUNNING', 'run'],
+};
+const isRunning = (st) => st === 2 || st === 10;
+const beltLabel = (st) => BELT_STATE[st] || [`STATE ${st}`, 'idle'];
 const cmd = {
   speedTarget: null, speedDirty: false, lastSentMph: null, lastSentAt: 0, lastTouch: 0,
   inclTarget: null, inclDirty: false, inclSentAt: 0, inclTouch: 0,
@@ -629,6 +636,11 @@ function parseStatus(b) {
   return { speedRaw: (b[11] << 8) | b[10], inclRaw: incl, watts };
 }
 
+function refreshRaw() {
+  if (rep.speedRaw == null) return;
+  $('raw').textContent = `raw: speed=${rep.speedRaw} (→ ${wireToMph(rep.speedRaw).toFixed(2)} mph as ${cfg.wire})  incline=${rep.inclRaw} (→ ${(rep.inclRaw / 100).toFixed(2)} %)  b14-15=${rep.watts}  state=${rep.state}`;
+}
+
 function onNotify(ev) {
   const dv = ev.target.value;
   const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
@@ -654,14 +666,14 @@ function onNotify(ev) {
     if (b[0] === 0x00) sess.statusNext = b[2] === 0x01 && b[3] === 0x04 && b[4] === 0x02 && b[5] === 0x2e;
     else if (b[0] === 0x01 && sess.statusNext) {
       sess.statusNext = false;
-      if (BELT_STATE[b[6]]) rep.state = b[6];
+      if (b[6] > 0 && b[6] < 0x20) { rep.state = b[6]; refreshRaw(); }     // remember whatever the treadmill reports, even unfamiliar values
     }
   }
   const p = parseStatus(b);
   if (!p) return;
   if (p.skipped) { log('EVT', `status ignored: ${p.skipped}`, { poll: true }); return; }
   rep.speedRaw = p.speedRaw; rep.inclRaw = p.inclRaw; rep.watts = p.watts; rep.t = now();
-  $('raw').textContent = `raw: speed=${p.speedRaw} (→ ${wireToMph(p.speedRaw).toFixed(2)} mph as ${cfg.wire})  incline=${p.inclRaw} (→ ${(p.inclRaw / 100).toFixed(2)} %)  b14-15=${p.watts}  state=${rep.state}`;
+  refreshRaw();
 }
 
 /* =====================================================================
@@ -961,7 +973,7 @@ async function runStopStep() {
   let ok = false;
   // A Mode write was accepted: keep polling (status only arrives in answer to polls) and watch for the belt to leave RUNNING.
   if (S.verify) {
-    if (fresh() && rep.t > S.verify.at && rep.state !== 2) {
+    if (fresh() && rep.t > S.verify.at && rep.state != null && !isRunning(rep.state)) {
       log('EVT', `belt state left RUNNING after Mode=${S.verify.mode} (now ${rep.state})`);
       S.stopSteps = 0; S.verify = null; finishStop(true); return;
     }
@@ -1086,7 +1098,7 @@ function startPlan() {
 
 let countTimer = 0, countLeft = 0;
 const counting = () => !$('startOverlay').hidden;
-function canStart() { return sess && sess.alive && sess.polling && fresh() && rep.state !== 2 && !S.stopActive && !S.start && !counting(); }
+function canStart() { return sess && sess.alive && sess.polling && fresh() && rep.state != null && !isRunning(rep.state) && !S.stopActive && !S.start && !counting(); }
 function cancelCountdown(why) {
   if (!counting()) return;
   clearTimeout(countTimer); $('startOverlay').hidden = true;
@@ -1114,7 +1126,7 @@ function beginStart() {
 async function runStartStep() {
   const st = S.start;
   if (st.verify) {
-    if (fresh() && rep.t > st.verify.at && rep.state === 2) { log('EVT', `belt is RUNNING after "${st.verify.name}"`); finishStart(true, st.verify.name); return; }
+    if (fresh() && rep.t > st.verify.at && isRunning(rep.state)) { log('EVT', `belt is RUNNING after "${st.verify.name}"`); finishStart(true, st.verify.name); return; }
     if (now() - st.verify.at < START_VERIFY_MS) return;          // keep polling; status replies come from polls
     log('WARN', `"${st.verify.name}" was accepted but the belt state is still ${rep.state}`);
     st.verify = null;
@@ -1164,7 +1176,7 @@ function render() {
   const sp = reportedMph(), inc = reportedIncl();
   setReadout($('speedVal'), sp == null ? '--' : sp.toFixed(1), 'mph', sp == null || !up);
   setReadout($('inclVal'), inc == null ? '--' : inc.toFixed(1), '%', inc == null || !up);
-  const bs = up && fresh() && BELT_STATE[rep.state] ? BELT_STATE[rep.state] : null;
+  const bs = up && fresh() && rep.state != null ? beltLabel(rep.state) : null;
   $('belt').textContent = bs ? `BELT: ${bs[0]}` : 'BELT: –';
   $('belt').className = 'pill belt' + (bs ? ' ' + bs[1] : '');
   if (S.start) { $('belt').textContent = 'BELT: STARTING…'; $('belt').className = 'pill belt starting'; }
