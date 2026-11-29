@@ -142,6 +142,63 @@
   .l-TX { color: #7cc4ff; } .l-RX { color: #9be7a5; } .l-EVT { color: #c9d4e0; } .l-ERR { color: #ff8b85; } .l-WARN { color: #f2b134; }
   .warn { color: var(--warn); font-size: 14px; }
 
+
+  /* ---------- routines ---------- */
+  .rcard, .rbar { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; }
+  .rcard { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .rcard[hidden], .rbar[hidden] { display: none; }
+  .rcard .info { flex: 1 1 260px; min-width: 0; }
+  .rcard .rname { font-size: 26px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rbtn { min-height: 88px; padding: 0 22px; border-radius: 16px; border: 1px solid var(--line); background: var(--btn); font-size: 24px; font-weight: 800; }
+  .rbtn.go { background: #146b35; border-color: #2fbf63; color: #eafff1; }
+  .rbtn.end { background: #4a1a1a; border-color: #8a3a3a; }
+  .rbtn:active { background: var(--btn-hi); }
+  .rbtn:disabled { opacity: .4; }
+  .rbar { border-color: #2fbf63; }
+  .rbar.paused { border-color: var(--warn); }
+  .rbar.halted { border: 3px solid var(--bad); background: #3a1210; }
+  .rb-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  .rb-title { font-size: 22px; font-weight: 800; }
+  .rb-msg { font-size: 20px; font-weight: 700; color: #ffd24a; }
+  .rbar.halted .rb-msg { color: #ffb4b0; font-size: 24px; }
+  .rb-mid { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; margin: 6px 0; }
+  .rb-big { font-size: clamp(54px, 11vh, 110px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .rb-big.small { font-size: clamp(32px, 6vh, 56px); color: var(--muted); }
+  .rb-cap { color: var(--muted); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+  .rb-tgt { flex: 1 1 240px; }
+  .rb-line { font-size: 24px; font-weight: 700; }
+  .rb-line.dim { color: var(--muted); font-size: 20px; font-weight: 600; }
+  .rprog { height: 14px; border-radius: 8px; background: #0b0e13; border: 1px solid var(--line); overflow: hidden; margin: 8px 0 10px; }
+  .rprog i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .rb-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .rb-btns .rbtn { flex: 1 1 160px; }
+
+  #routineEditor { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 30px; }
+  #routineEditor[hidden] { display: none; }
+  #routineEditor, #routineEditor * { -webkit-user-select: text; user-select: text; }
+  .re-head { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .re-head h2 { margin: 0; flex: 1; font-size: 26px; }
+  .re-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 12px 0; }
+  .re-sec h3 { margin: 4px 0 8px; font-size: 18px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .re-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin: 8px 0; }
+  .re-row > * { flex: 1 1 140px; }
+  .rl { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 14px; flex: 1 1 120px; }
+  .rin, #routineEditor select, #routineEditor textarea { min-height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--btn); color: var(--text); font-size: 22px; padding: 0 12px; width: 100%; }
+  #routineEditor textarea { padding: 10px 12px; font: 14px/1.35 ui-monospace, Menlo, monospace; min-height: 120px; }
+  .rbtn2 { min-height: 80px; border-radius: 14px; border: 1px solid var(--line); background: var(--btn); font-size: 22px; font-weight: 700; padding: 0 16px; }
+  .rbtn2.on { background: #0d6b61; border-color: #14a595; }
+  .rbtn2.del { background: #4a1a1a; border-color: #8a3a3a; }
+  .rgrid3 { display: flex; gap: 10px; flex-wrap: wrap; }
+  .rstep { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+  .rstep .rn { width: 34px; font-weight: 800; color: var(--muted); text-align: center; }
+  .rstep .lab { flex: 2 1 150px; width: auto; }
+  .rstep .rin { flex: 1 1 90px; width: auto; }
+  .rstep .rops { display: flex; flex-direction: column; gap: 0; }
+  .rsm { min-height: 40px; min-width: 56px; border-radius: 10px; border: 1px solid var(--line); background: var(--btn); font-size: 20px; }
+  .rstep .rbtn2 { min-width: 72px; flex: 0 0 auto; }
+  #reSummary { font-size: 20px; font-weight: 700; color: var(--accent); margin: 6px 0; }
+  #rePreview { font: 14px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: #c9d4e0; max-height: 240px; overflow: auto; }
+
   /* ---------- STOP ---------- */
   .stopbar {
     flex: none; padding: 8px 14px; padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -158,7 +215,7 @@
   #toast {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(clamp(104px, 17vh, 160px) + 36px + env(safe-area-inset-bottom));
     background: #000d; color: #fff; padding: 14px 22px; border-radius: 12px; font-size: 20px; font-weight: 600;
-    max-width: 90vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 10;
+    max-width: 90vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 40;
     border: 1px solid #fff3;
   }
   #toast.show { opacity: 1; }
@@ -185,6 +242,26 @@
 
   <div id="startRow" class="startrow" hidden>
     <button id="btnStart">START BELT<small>countdown first, then the belt starts at about 1 mph</small></button>
+  </div>
+
+  <div id="routineCard" class="rcard">
+    <div class="info"><div class="lbl">Routine</div><div id="rcName" class="rname">–</div><div id="rcSum" class="sub"></div></div>
+    <button id="btnRoutineStart" class="rbtn go">▶ START ROUTINE</button>
+    <button id="btnRoutineEdit" class="rbtn">EDIT / CHOOSE</button>
+  </div>
+  <div id="routineBar" class="rbar" hidden>
+    <div class="rb-top"><div id="rbTitle" class="rb-title"></div><div id="rbMsg" class="rb-msg"></div></div>
+    <div class="rb-mid">
+      <div><div id="rbStepT" class="rb-big">0:00</div><div class="rb-cap">this step</div></div>
+      <div><div id="rbTotT" class="rb-big small">0:00</div><div class="rb-cap">routine left</div></div>
+      <div class="rb-tgt"><div id="rbNow" class="rb-line"></div><div id="rbNext" class="rb-line dim"></div></div>
+    </div>
+    <div class="rprog"><i id="rbFill"></i></div>
+    <div class="rb-btns">
+      <button id="btnRPause" class="rbtn">PAUSE</button>
+      <button id="btnRSkip" class="rbtn">SKIP STEP</button>
+      <button id="btnREnd" class="rbtn end">END ROUTINE</button>
+    </div>
   </div>
 
   <main>
@@ -289,10 +366,14 @@
   <button id="btnStop">STOP<small id="stopSub"></small></button>
 </div>
 <div id="startOverlay" hidden>
-  <div class="msg">Belt starting in</div>
+  <div class="msg" id="startTitle">Belt starting in</div>
   <div class="big" id="startCount">5</div>
-  <div class="msg">Stand on the side rails and clip on the safety key.<small>Tap CANCEL or STOP to abort.</small></div>
+  <div class="msg"><span id="startMsgT">Stand on the side rails and clip on the safety key.</span><small id="startSub">Tap CANCEL or STOP to abort.</small></div>
   <button id="btnCancelStart">CANCEL</button>
+</div>
+<div id="routineEditor" hidden>
+  <div class="re-head"><h2>Routines</h2><button id="btnReClose" class="rbtn2 on">DONE</button></div>
+  <div id="reBody"></div>
 </div>
 <div id="toast"></div>
 
@@ -421,7 +502,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -878,6 +959,7 @@ function speedBasis() {
 
 function requestSpeed(mph, fromDelta) {
   if (!ready()) return;
+  routineManual();
   if (S.stopActive) { toast('Stopping… wait a moment', true); return; }
   const rep0 = reportedMph();
   if (!cfg.allowZero && (rep0 == null || rep0 < 0.2) && cmd.speedTarget == null) {
@@ -891,6 +973,7 @@ function requestSpeed(mph, fromDelta) {
 }
 
 function adjSpeed(delta) {
+  routineManual();
   const b = speedBasis();
   if (b == null) { toast('No speed data from the treadmill yet', true); return; }
   requestSpeed(b + delta, true);
@@ -902,10 +985,12 @@ function inclBasis() {
 }
 function requestIncline(v) {
   if (!ready()) return;
+  routineManual();
   cmd.inclTarget = clamp(r05(v), MIN_INC, MAX_INC); cmd.inclDirty = true; cmd.inclTouch = now();
   render();
 }
 function adjIncline(delta) {
+  routineManual();
   const b = inclBasis();
   if (b == null) { toast('No incline data from the treadmill yet', true); return; }
   requestIncline(b + delta);
@@ -1018,8 +1103,9 @@ function finishStop(ok) {
   }, 1500));
 }
 
-function emergencyStop() {
-  log('EVT', `STOP pressed (method ${cfg.stopMode})`);
+function emergencyStop(reason) {
+  log('EVT', `STOP pressed (method ${cfg.stopMode})${reason ? ' [' + reason + ']' : ''}`);
+  routineAbort('STOP pressed');
   cancelCountdown('STOP pressed'); if (S.start) { log('EVT', 'START aborted by STOP'); S.start = null; }
   cmd.speedDirty = false; cmd.speedTarget = null; cmd.lastSentMph = null; cmd.lastSentAt = 0;
   S.stopTimers.forEach(clearTimeout); S.stopTimers = [];
@@ -1103,19 +1189,26 @@ function cancelCountdown(why) {
   if (!counting()) return;
   clearTimeout(countTimer); $('startOverlay').hidden = true;
   log('EVT', `START cancelled (${why})`); toast('Start cancelled', false, 2000);
+  if (R.state === 'countdown') routineAbort('cancelled', true);
 }
-function openCountdown() {
-  if (!canStart()) { toast('Cannot start right now', true); return; }
-  countLeft = clamp(parseInt(cfg.startCountdown, 10) || 5, 3, 10);
+function openCountdown(opts) {
+  const o = Object.assign({ check: true, seconds: cfg.startCountdown, title: 'Belt starting in',
+    msg: 'Stand on the side rails and clip on the safety key.', sub: 'Tap CANCEL or STOP to abort.', onDone: beginStart },
+    opts && typeof opts === 'object' && !opts.target ? opts : {});
+  if (counting()) return false;
+  if (o.check && !canStart()) { toast('Cannot start right now', true); return false; }
+  countLeft = clamp(parseInt(o.seconds, 10) || 5, 3, 10);
+  $('startTitle').textContent = o.title; $('startMsgT').textContent = o.msg; $('startSub').textContent = o.sub;
   $('startOverlay').style.bottom = ($('stopbar').offsetHeight || 140) + 'px';
   $('startOverlay').hidden = false;
-  log('EVT', `START countdown ${countLeft}s (state ${rep.state})`);
+  log('EVT', `COUNTDOWN "${o.title}" ${countLeft}s (state ${rep.state})`);
   const tick = () => {
     $('startCount').textContent = String(countLeft);
-    if (countLeft <= 0) { $('startOverlay').hidden = true; beginStart(); return; }
+    if (countLeft <= 0) { $('startOverlay').hidden = true; o.onDone(); return; }
     countLeft--; countTimer = setTimeout(tick, 1000);
   };
   tick();
+  return true;
 }
 function beginStart() {
   if (!sess || !sess.alive || !sess.polling || S.stopActive) return;
@@ -1140,10 +1233,434 @@ async function runStartStep() {
 }
 function finishStart(ok, name) {
   S.start = null;
+  if (R.waitBelt) { R.waitBelt = false; if (ok) setTimeout(routineGo, 0); else routineAbort('the belt did not start'); }
   if (ok) { cmd.lastSentMph = null; toast(`Belt started (${name})`, false, 5000); }
   else toast('START failed: the treadmill did not start. Start it from the console.', true, 9000);
   render();
 }
+
+
+/* =====================================================================
+ *  ROUTINES: fixed intervals or a bounded random walk
+ *  Every target goes through the same clamps and ramping as manual taps (<= 0.5 mph per command, one command per
+ *  poll cycle). A routine halts, with an alarm, when the link drops, data goes stale, the belt stops, or the treadmill's
+ *  speed/incline no longer matches what was sent (e.g. changed on the console). A manual tap pauses it; STOP aborts it.
+ * ===================================================================== */
+const RT_KEY = 'treadmill-remote-routines-v1';
+const TIME_SCALE = Math.max(1, Number(cfg.routineScale) || 1);      // test hook only: >1 runs routine clocks faster
+const pnum = (v, d, lo, hi, step) => {
+  v = parseFloat(v); if (!isFinite(v)) v = d;
+  v = Math.min(hi, Math.max(lo, v));
+  return step ? parseFloat((Math.round(v / step) * step).toFixed(3)) : v;
+};
+const newId = () => 'r' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtT = (sec) => {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), r = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+};
+const getPath = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+const setPath = (o, path, v) => { const ks = path.split('.'); const last = ks.pop(); const t = ks.reduce((a, k) => (a == null ? a : a[k]), o); if (t) t[last] = v; };
+
+const normSeg = (x, d) => ({
+  sec: pnum(x && x.sec, d.sec, 0, 1800, 5),
+  mph: pnum(x && x.mph, d.mph, MIN_MPH, MAX_MPH, 0.1),
+  inc: pnum(x && x.inc, d.inc, MIN_INC, MAX_INC, 0.5),
+});
+function normalizeRoutine(x) {
+  x = x || {};
+  const q = x.rnd || {};
+  let minMph = pnum(q.minMph, 3, MIN_MPH, MAX_MPH, 0.1), maxMph = pnum(q.maxMph, 5, MIN_MPH, MAX_MPH, 0.1);
+  if (maxMph < minMph) [minMph, maxMph] = [maxMph, minMph];
+  let minInc = pnum(q.minInc, 0, MIN_INC, MAX_INC, 0.5), maxInc = pnum(q.maxInc, 4, MIN_INC, MAX_INC, 0.5);
+  if (maxInc < minInc) [minInc, maxInc] = [maxInc, minInc];
+  let chgMin = pnum(q.chgMin, 30, 10, 600, 5), chgMax = pnum(q.chgMax, 75, 10, 600, 5);
+  if (chgMax < chgMin) [chgMin, chgMax] = [chgMax, chgMin];
+  const rt = {
+    id: String(x.id || newId()),
+    name: String(x.name == null ? 'Routine' : x.name).slice(0, 40),
+    type: x.type === 'random' ? 'random' : 'intervals',
+    warmup: normSeg(x.warmup, { sec: 0, mph: 2.5, inc: 0 }),
+    cooldown: normSeg(x.cooldown, { sec: 0, mph: 2.0, inc: 0 }),
+    steps: (Array.isArray(x.steps) ? x.steps : []).slice(0, 60).map((st) => ({
+      label: String((st && st.label) || '').slice(0, 24),
+      sec: pnum(st && st.sec, 60, 5, 3600, 5),
+      mph: pnum(st && st.mph, 3, MIN_MPH, MAX_MPH, 0.1),
+      inc: pnum(st && st.inc, 0, MIN_INC, MAX_INC, 0.5),
+    })),
+    repeat: Math.round(pnum(x.repeat, 1, 1, 50)),
+    rnd: { minMph, maxMph, minInc, maxInc, chgMin, chgMax,
+      stepMph: pnum(q.stepMph, 0.8, 0.1, 2, 0.1), stepInc: pnum(q.stepInc, 1.5, 0.5, 5, 0.5), totalSec: pnum(q.totalSec, 1200, 60, 14400, 30) },
+    endStop: x.endStop !== false,
+  };
+  if (rt.type === 'intervals' && !rt.steps.length) rt.steps = [{ label: 'Step 1', sec: 60, mph: 3, inc: 0 }];
+  return rt;
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function reflect(v, lo, hi) {            // bounce off the range edges instead of sticking to them
+  if (hi <= lo) return lo;
+  const span = hi - lo;
+  let t = (v - lo) % (2 * span); if (t < 0) t += 2 * span;
+  return lo + (t > span ? 2 * span - t : t);
+}
+function buildPlan(rt0, seed) {
+  const rt = normalizeRoutine(rt0);
+  const plan = [];
+  const add = (label, sec, mph, inc) => { if (sec > 0) plan.push({ label, sec, mph: clamp(r1(mph), MIN_MPH, MAX_MPH), inc: clamp(r05(inc), MIN_INC, MAX_INC) }); };
+  if (rt.warmup.sec > 0) add('Warm-up', rt.warmup.sec, rt.warmup.mph, rt.warmup.inc);
+  if (rt.type === 'intervals') {
+    for (let k = 0; k < rt.repeat; k++) rt.steps.forEach((st, i) => add(st.label || `Step ${i + 1}`, st.sec, st.mph, st.inc));
+  } else {
+    const g = mulberry32(seed >>> 0), q = rt.rnd;
+    let mph = clamp(rt.warmup.sec > 0 ? rt.warmup.mph : (q.minMph + q.maxMph) / 2, q.minMph, q.maxMph);
+    let inc = clamp(rt.warmup.sec > 0 ? rt.warmup.inc : (q.minInc + q.maxInc) / 2, q.minInc, q.maxInc);
+    let t = 0, n = 0;
+    while (t < q.totalSec && n < 2000) {
+      let dur = q.chgMin + Math.floor(g() * (q.chgMax - q.chgMin + 1));
+      dur = Math.min(dur, q.totalSec - t);
+      if (q.totalSec - t - dur > 0 && q.totalSec - t - dur < 10) dur = q.totalSec - t;
+      mph = r1(reflect(mph + (g() * 2 - 1) * q.stepMph, q.minMph, q.maxMph));
+      inc = r05(reflect(inc + (g() * 2 - 1) * q.stepInc, q.minInc, q.maxInc));
+      add(`Random ${++n}`, dur, mph, inc); t += dur;
+    }
+  }
+  if (rt.cooldown.sec > 0) add('Cool-down', rt.cooldown.sec, rt.cooldown.mph, rt.cooldown.inc);
+  return plan;
+}
+const planTotal = (plan) => plan.reduce((a, st) => a + st.sec, 0);
+function routineSummary(rt0) {
+  const rt = normalizeRoutine(rt0);
+  let sp, ic, total;
+  if (rt.type === 'random') {
+    sp = [rt.rnd.minMph, rt.rnd.maxMph]; ic = [rt.rnd.minInc, rt.rnd.maxInc];
+    total = rt.warmup.sec + rt.rnd.totalSec + rt.cooldown.sec;
+    if (rt.warmup.sec) { sp.push(rt.warmup.mph); ic.push(rt.warmup.inc); }
+    if (rt.cooldown.sec) { sp.push(rt.cooldown.mph); ic.push(rt.cooldown.inc); }
+  } else {
+    const plan = buildPlan(rt, 1);
+    sp = plan.map((st) => st.mph); ic = plan.map((st) => st.inc); total = planTotal(plan);
+  }
+  return `${fmtT(total)} · ${Math.min(...sp).toFixed(1)}–${Math.max(...sp).toFixed(1)} mph · ${Math.min(...ic)}–${Math.max(...ic)} %`;
+}
+
+const TEMPLATES = [
+  { name: 'Walk / jog intervals', type: 'intervals', warmup: { sec: 180, mph: 2.5, inc: 0 }, cooldown: { sec: 180, mph: 2.0, inc: 0 }, repeat: 6,
+    steps: [{ label: 'Jog', sec: 60, mph: 5.0, inc: 1 }, { label: 'Walk', sec: 120, mph: 3.0, inc: 0 }] },
+  { name: 'Hill climb', type: 'intervals', warmup: { sec: 180, mph: 3.0, inc: 0 }, cooldown: { sec: 180, mph: 2.0, inc: 0 }, repeat: 3,
+    steps: [{ label: 'Climb 2%', sec: 60, mph: 3.5, inc: 2 }, { label: 'Climb 4%', sec: 60, mph: 3.5, inc: 4 }, { label: 'Climb 6%', sec: 60, mph: 3.5, inc: 6 }, { label: 'Recover', sec: 90, mph: 2.5, inc: 0 }] },
+  { name: 'Pyramid', type: 'intervals', warmup: { sec: 180, mph: 2.5, inc: 0 }, cooldown: { sec: 120, mph: 2.0, inc: 0 }, repeat: 1,
+    steps: [3.0, 3.5, 4.0, 4.5, 4.0, 3.5, 3.0].map((m, i) => ({ label: `Level ${i + 1}`, sec: 90, mph: m, inc: 1 })) },
+  { name: 'Random walk', type: 'random', warmup: { sec: 180, mph: 3.0, inc: 0 }, cooldown: { sec: 180, mph: 2.0, inc: 0 },
+    rnd: { minMph: 3.0, maxMph: 5.5, minInc: 0, maxInc: 4, chgMin: 30, chgMax: 75, stepMph: 0.8, stepInc: 1.5, totalSec: 1200 } },
+];
+
+const RTS = { list: [], sel: null };
+function saveRoutines() { try { localStorage.setItem(RT_KEY, JSON.stringify({ list: RTS.list, sel: RTS.sel })); } catch (e) { /* ignore */ } }
+function loadRoutines() {
+  try {
+    const d = JSON.parse(localStorage.getItem(RT_KEY) || 'null');
+    if (d && Array.isArray(d.list)) { RTS.list = d.list.map(normalizeRoutine); RTS.sel = d.sel; }
+  } catch (e) { /* ignore */ }
+  if (!RTS.list.length) RTS.list = TEMPLATES.map((t) => normalizeRoutine(Object.assign({}, t, { id: undefined })));
+  if (!RTS.list.some((r) => r.id === RTS.sel)) RTS.sel = RTS.list[0].id;
+}
+loadRoutines();
+const curRt = () => RTS.list.find((r) => r.id === RTS.sel) || RTS.list[0];
+
+/* ---------- engine ---------- */
+const R = { state: 'idle', rt: null, plan: [], idx: 0, stepEl: 0, lastTick: 0, seed: 0, reason: '', waitBelt: false,
+  staleSince: 0, stoppedSince: 0, spdSince: 0, incSince: 0, expMph: null };
+const routineActive = () => R.state === 'running' || R.state === 'paused' || R.state === 'halted' || R.state === 'countdown';
+
+let actx = null;
+function initAudio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { /* ignore */ } }
+function beep(freqs) {
+  try {
+    if (!actx) return;
+    let t = actx.currentTime;
+    freqs.forEach((f) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = 0.25; o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.25); t += 0.32; });
+  } catch (e) { /* ignore */ }
+}
+
+function routineBegin() {
+  if (routineActive()) return;
+  if (!(sess && sess.alive && sess.polling && fresh())) { toast('Connect to the treadmill first', true); return; }
+  if (S.stopActive || S.start || counting()) { toast('Busy: try again in a moment', true); return; }
+  const rt = curRt();
+  R.rt = normalizeRoutine(rt); R.seed = (Math.random() * 4294967296) >>> 0; R.plan = buildPlan(R.rt, R.seed);
+  if (!R.plan.length) { toast('This routine has no steps', true); return; }
+  R.idx = 0; R.stepEl = 0; R.reason = ''; R.waitBelt = false;
+  initAudio();
+  log('EVT', `ROUTINE "${R.rt.name}" (${R.rt.type}) seed=${R.seed}, ${R.plan.length} steps, ${fmtT(planTotal(R.plan))}: ` +
+    R.plan.map((st) => `${st.label} ${st.sec}s ${st.mph.toFixed(1)}mph/${st.inc.toFixed(1)}%`).join(' | '));
+  if (isRunning(rep.state)) {
+    R.state = 'countdown';
+    openCountdown({ check: false, seconds: 3, title: 'Routine starts in', msg: 'The routine now controls speed and incline.',
+      sub: 'Tap CANCEL or STOP to abort. Any manual speed or incline tap pauses the routine.', onDone: routineGo });
+  } else if (canStart()) {
+    R.state = 'countdown'; R.waitBelt = true;
+    if (!openCountdown({ title: 'Belt and routine start in' })) { R.state = 'idle'; R.waitBelt = false; }
+  } else { toast('Cannot start right now', true); }
+}
+function routineGo() {
+  if (R.state !== 'countdown' && !R.waitBelt) return;
+  if (!(sess && sess.alive && sess.polling)) { routineAbort('connection lost'); return; }
+  R.state = 'running'; R.waitBelt = false; R.idx = 0; R.stepEl = 0; R.lastTick = now();
+  R.staleSince = R.stoppedSince = R.spdSince = R.incSince = 0; cmd.lastSentMph = null; R.expMph = reportedMph();
+  enterStep(0);
+  render();
+}
+function routineApply(st) {
+  cmd.speedTarget = st.mph; cmd.speedDirty = true; cmd.lastTouch = now();
+  const ri = reportedIncl();
+  if (ri == null || Math.abs(ri - st.inc) >= 0.05 || cmd.inclTarget !== st.inc) { cmd.inclTarget = st.inc; cmd.inclDirty = true; cmd.inclTouch = now(); }
+}
+function enterStep(i) {
+  const st = R.plan[i]; R.idx = i; R.stepEl = 0;
+  routineApply(st);
+  log('EVT', `ROUTINE step ${i + 1}/${R.plan.length} "${st.label}" ${st.sec}s -> ${st.mph.toFixed(1)} mph, ${st.inc.toFixed(1)} %`);
+  if (i > 0) beep([740]);
+}
+function routineTick() {
+  const t = now(), dt = t - R.lastTick; R.lastTick = t;
+  if (R.state !== 'running') return;
+  if (dt > 5000) { routineHalt('The page was suspended (screen locked?).'); return; }
+  const lastMph = () => (reportedMph() != null ? ` at ${reportedMph().toFixed(1)} mph` : '');
+  if (!(sess && sess.alive && sess.polling)) { routineHalt(`Bluetooth connection lost. The belt is still running${lastMph()}!`); return; }
+  if (!fresh()) { if (!R.staleSince) R.staleSince = t; if (t - R.staleSince > 5000) { routineHalt('No data from the treadmill.'); return; } } else R.staleSince = 0;
+  if (fresh() && rep.state != null && !isRunning(rep.state)) {
+    if (!R.stoppedSince) R.stoppedSince = t;
+    if (t - R.stoppedSince > 2000) { routineHalt('The belt is no longer running (stopped from the console?).'); return; }
+  } else R.stoppedSince = 0;
+  const rs = reportedMph(), exp = cmd.lastSentMph != null ? cmd.lastSentMph : R.expMph;
+  if (rs != null && exp != null && Math.abs(rs - exp) > 0.6) {
+    if (!R.spdSince) R.spdSince = t;
+    if (t - R.spdSince > 8000) { routineHalt(`Speed no longer matches the routine (${rs.toFixed(1)} vs ${exp.toFixed(1)} mph). Changed on the console?`); return; }
+  } else R.spdSince = 0;
+  const ri = reportedIncl();
+  if (ri != null && cmd.inclTarget != null && !cmd.inclDirty && Math.abs(ri - cmd.inclTarget) > 0.6) {
+    if (!R.incSince) R.incSince = t;
+    if (t - R.incSince > 10000) { routineHalt(`Incline no longer matches the routine (${ri.toFixed(1)} vs ${cmd.inclTarget.toFixed(1)} %). Changed on the console?`); return; }
+  } else R.incSince = 0;
+  R.stepEl += (dt / 1000) * TIME_SCALE;
+  const st = R.plan[R.idx];
+  if (R.stepEl >= st.sec) { if (R.idx + 1 >= R.plan.length) routineFinish(); else enterStep(R.idx + 1); }
+}
+function routineFinish() {
+  const rt = R.rt;
+  R.state = 'done';
+  log('EVT', 'ROUTINE complete');
+  beep([660, 880]);
+  if (rt.endStop) { toast('Routine complete. Stopping the belt…', false, 6000); emergencyStop('routine complete'); }
+  else toast('Routine complete. The belt is still running.', false, 8000);
+  render();
+}
+function routinePause(why) {
+  if (R.state !== 'running') return;
+  R.state = 'paused'; R.reason = why || 'paused';
+  log('EVT', `ROUTINE paused: ${R.reason}`);
+  toast(`Routine paused: ${R.reason}`, false, 4000);
+  render();
+}
+function routineHalt(why) {
+  if (R.state !== 'running') return;
+  R.state = 'halted'; R.reason = why;
+  log('WARN', `ROUTINE halted: ${why}`);
+  beep([880, 440, 880, 440]);
+  toast(`ROUTINE HALTED: ${why}`, true, 9000);
+  render();
+}
+function routineResume() {
+  if (R.state !== 'paused' && R.state !== 'halted') return;
+  if (!(sess && sess.alive && sess.polling && fresh())) { toast('Not connected', true); return; }
+  if (!isRunning(rep.state)) { toast('The belt is not running. Press START BELT first, then resume.', true, 5000); return; }
+  R.state = 'running'; R.reason = ''; R.lastTick = now();
+  R.staleSince = R.stoppedSince = R.spdSince = R.incSince = 0; cmd.lastSentMph = null; R.expMph = reportedMph();
+  log('EVT', `ROUTINE resumed at step ${R.idx + 1}`);
+  routineApply(R.plan[R.idx]);
+  initAudio();
+  render();
+}
+function routineSkip() {
+  if (R.state !== 'running' && R.state !== 'paused') return;
+  if (R.idx + 1 >= R.plan.length) { if (R.state === 'running') routineFinish(); else routineAbort('no more steps'); return; }
+  if (R.state === 'running') enterStep(R.idx + 1); else { R.idx++; R.stepEl = 0; }
+  render();
+}
+function routineAbort(why, quiet) {
+  if (R.state === 'idle' || R.state === 'done') return;
+  if (counting()) { clearTimeout(countTimer); $('startOverlay').hidden = true; }
+  R.state = 'idle'; R.waitBelt = false; R.reason = why;
+  log('EVT', `ROUTINE ended: ${why}`);
+  if (!quiet) toast(`Routine ended: ${why}`, false, 4000);
+  render();
+}
+function routineManual() {
+  if (R.state === 'running') routinePause('manual speed/incline change');
+  else if (R.state === 'countdown') routineAbort('manual change');
+}
+
+/* ---------- main-screen card and bar ---------- */
+function renderRoutine() {
+  const up = sess && sess.alive && sess.polling;
+  const active = routineActive();
+  const rt = curRt();
+  $('routineCard').hidden = active;
+  $('routineBar').hidden = !active;
+  if (!active) {
+    $('rcName').textContent = rt ? rt.name : '–';
+    $('rcSum').textContent = rt ? routineSummary(rt) : '';
+    $('btnRoutineStart').disabled = !up || !!S.start || !!S.stopActive;
+    return;
+  }
+  const bar = $('routineBar');
+  bar.className = 'rbar' + (R.state === 'paused' ? ' paused' : R.state === 'halted' ? ' halted' : '');
+  const n = R.plan.length, st = R.plan[Math.min(R.idx, n - 1)];
+  const nx = R.plan[R.idx + 1];
+  const done = R.plan.slice(0, R.idx).reduce((a, x) => a + x.sec, 0) + (R.state === 'countdown' ? 0 : Math.min(R.stepEl, st.sec));
+  const total = planTotal(R.plan);
+  $('rbTitle').textContent = R.state === 'countdown' ? `${R.rt.name}: starting…` : `${R.rt.name} · step ${R.idx + 1}/${n} · ${st.label}`;
+  $('rbMsg').textContent = R.state === 'paused' ? `PAUSED: ${R.reason}` : R.state === 'halted' ? `HALTED: ${R.reason}` : '';
+  $('rbStepT').textContent = fmtT(R.state === 'countdown' ? st.sec : st.sec - R.stepEl);
+  $('rbTotT').textContent = fmtT(total - done);
+  const rm = reportedMph(), ri = reportedIncl();
+  $('rbNow').textContent = `now ${rm == null ? '--' : rm.toFixed(1)} mph / ${ri == null ? '--' : ri.toFixed(1)} %   →   ${st.mph.toFixed(1)} mph / ${st.inc.toFixed(1)} %`;
+  $('rbNext').textContent = nx ? `next: ${nx.label} ${nx.mph.toFixed(1)} mph / ${nx.inc.toFixed(1)} %` : 'last step';
+  $('rbFill').style.width = `${Math.min(100, (done / total) * 100).toFixed(1)}%`;
+  $('btnRPause').textContent = R.state === 'running' ? 'PAUSE' : 'RESUME';
+  $('btnRPause').disabled = R.state === 'countdown';
+  $('btnRSkip').disabled = R.state === 'countdown' || R.state === 'halted';
+}
+
+/* ---------- editor ---------- */
+const numIn = (path, val, o) => `<input class="rin" type="number" inputmode="decimal" data-f="${path}" value="${esc(val)}" min="${o.min}" max="${o.max}" step="${o.step}">`;
+const field = (label, path, val, o) => `<label class="rl">${label}${numIn(path, val, o)}</label>`;
+function editorHtml() {
+  const rt = curRt();
+  const opts = RTS.list.map((r) => `<option value="${esc(r.id)}"${r.id === rt.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const tpls = TEMPLATES.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('');
+  const sec = { min: 0, max: 1800, step: 5 }, mph = { min: MIN_MPH, max: MAX_MPH, step: 0.1 }, inc = { min: MIN_INC, max: MAX_INC, step: 0.5 };
+  const seg = (key, title) => `<h3>${title}</h3><div class="rgrid3">${field('seconds (0 = none)', key + '.sec', rt[key].sec, sec)}${field('speed mph', key + '.mph', rt[key].mph, mph)}${field('incline %', key + '.inc', rt[key].inc, inc)}</div>`;
+  const rows = rt.steps.map((st, i) => `<div class="rstep"><div class="rn">${i + 1}</div>
+      <input class="rin lab" data-f="steps.${i}.label" value="${esc(st.label)}" placeholder="name" maxlength="24">
+      ${numIn(`steps.${i}.sec`, st.sec, { min: 5, max: 3600, step: 5 })}${numIn(`steps.${i}.mph`, st.mph, mph)}${numIn(`steps.${i}.inc`, st.inc, inc)}
+      <div class="rops"><button class="rsm" data-act="up" data-i="${i}">↑</button><button class="rsm" data-act="down" data-i="${i}">↓</button></div>
+      <button class="rbtn2" data-act="dupstep" data-i="${i}">⧉</button><button class="rbtn2 del" data-act="delstep" data-i="${i}">✕</button></div>`).join('');
+  const q = rt.rnd;
+  const body = rt.type === 'intervals'
+    ? `<div class="re-sec"><h3>Steps (seconds · mph · incline %)</h3>${rows}<div class="re-row"><button class="rbtn2" data-act="addstep">+ ADD STEP</button>${field('repeat the steps × ', 'repeat', rt.repeat, { min: 1, max: 50, step: 1 })}</div></div>`
+    : `<div class="re-sec"><h3>Random walk: each change moves a bounded amount, then bounces off the range edges</h3>
+        <div class="rgrid3">${field('min speed mph', 'rnd.minMph', q.minMph, mph)}${field('max speed mph', 'rnd.maxMph', q.maxMph, mph)}${field('max change per step mph', 'rnd.stepMph', q.stepMph, { min: 0.1, max: 2, step: 0.1 })}</div>
+        <div class="rgrid3">${field('min incline %', 'rnd.minInc', q.minInc, inc)}${field('max incline %', 'rnd.maxInc', q.maxInc, inc)}${field('max change per step %', 'rnd.stepInc', q.stepInc, { min: 0.5, max: 5, step: 0.5 })}</div>
+        <div class="rgrid3">${field('change every, min s', 'rnd.chgMin', q.chgMin, { min: 10, max: 600, step: 5 })}${field('change every, max s', 'rnd.chgMax', q.chgMax, { min: 10, max: 600, step: 5 })}${field('random part lasts (s)', 'rnd.totalSec', q.totalSec, { min: 60, max: 14400, step: 30 })}</div></div>`;
+  return `
+    <div class="re-sec"><h3>Routine</h3>
+      <div class="re-row"><select id="reSelect">${opts}</select></div>
+      <div class="re-row"><button class="rbtn2" data-act="new">NEW</button><button class="rbtn2" data-act="dup">DUPLICATE</button><button class="rbtn2 del" data-act="del" id="reDel">DELETE</button></div>
+      <div class="re-row"><select id="reTemplate">${tpls}</select><button class="rbtn2" data-act="addtpl">ADD TEMPLATE</button></div>
+      <label class="rl">Name<input class="rin" data-f="name" value="${esc(rt.name)}" maxlength="40"></label>
+      <div class="re-row"><button class="rbtn2${rt.type === 'intervals' ? ' on' : ''}" data-act="type" data-v="intervals">INTERVALS</button><button class="rbtn2${rt.type === 'random' ? ' on' : ''}" data-act="type" data-v="random">RANDOM</button></div>
+    </div>
+    <div class="re-sec">${seg('warmup', 'Warm-up')}${seg('cooldown', 'Cool-down')}</div>
+    ${body}
+    <div class="re-sec"><div class="re-row"><button class="rbtn2${rt.endStop ? ' on' : ''}" data-act="endstop">${rt.endStop ? '✓ ' : ''}STOP THE BELT WHEN THE ROUTINE ENDS</button></div>
+      <div id="reSummary"></div>
+      <div class="re-row"><button class="rbtn2" data-act="preview">PREVIEW PLAN</button></div><div id="rePreview"></div></div>
+    <div class="re-sec"><h3>Share / backup</h3><div class="re-row"><button class="rbtn2" data-act="export">EXPORT (COPY)</button><button class="rbtn2" data-act="import">IMPORT FROM BOX</button></div><textarea id="reJson" placeholder="Exported routine JSON appears here. Paste JSON here to import."></textarea></div>
+    <div class="re-row"><button class="rbtn go" data-act="startnow" style="flex:1 1 100%">▶ START THIS ROUTINE</button></div>`;
+}
+function renderEditor() {
+  const y = $('routineEditor').scrollTop;
+  $('reBody').innerHTML = editorHtml();
+  updateEditorSummary();
+  $('routineEditor').scrollTop = y;
+}
+function updateEditorSummary() {
+  const el = $('reSummary'); if (!el) return;
+  el.textContent = routineSummary(curRt());
+}
+function openEditor() {
+  if (routineActive()) return;
+  $('routineEditor').style.bottom = ($('stopbar').offsetHeight || 140) + 'px';
+  $('routineEditor').hidden = false;
+  renderEditor();
+}
+function closeEditor() { $('routineEditor').hidden = true; saveRoutines(); renderRoutine(); }
+
+let delArmed = 0;
+$('reBody').addEventListener('input', (e) => {
+  const f = e.target.dataset && e.target.dataset.f;
+  if (!f) return;
+  setPath(curRt(), f, e.target.value);
+  saveRoutines(); updateEditorSummary();
+});
+$('reBody').addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.id === 'reSelect') { RTS.sel = el.value; saveRoutines(); renderEditor(); return; }
+  const f = el.dataset && el.dataset.f;
+  if (!f) return;
+  const rt = curRt();
+  const probe = JSON.parse(JSON.stringify(rt)); setPath(probe, f, el.value);
+  const nv = getPath(normalizeRoutine(probe), f);
+  setPath(rt, f, nv); el.value = nv;                      // show what will actually be used
+  saveRoutines(); updateEditorSummary();
+});
+$('reBody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, i = parseInt(b.dataset.i, 10), rt = curRt();
+  const touch = () => { saveRoutines(); renderEditor(); };
+  if (act === 'new') { const n = normalizeRoutine({ name: 'New routine', steps: [{ label: 'Step 1', sec: 60, mph: 3, inc: 0 }] }); RTS.list.push(n); RTS.sel = n.id; touch(); }
+  else if (act === 'dup') { const n = normalizeRoutine(Object.assign(JSON.parse(JSON.stringify(rt)), { id: undefined, name: (rt.name + ' copy').slice(0, 40) })); RTS.list.push(n); RTS.sel = n.id; touch(); }
+  else if (act === 'del') {
+    if (RTS.list.length < 2) { toast('Keep at least one routine', true); return; }
+    if (now() - delArmed > 3000) { delArmed = now(); b.textContent = 'TAP AGAIN TO DELETE'; return; }
+    RTS.list = RTS.list.filter((r) => r.id !== rt.id); RTS.sel = RTS.list[0].id; delArmed = 0; touch();
+  }
+  else if (act === 'addtpl') { const t = TEMPLATES[parseInt($('reTemplate').value, 10)]; const n = normalizeRoutine(Object.assign({}, JSON.parse(JSON.stringify(t)), { id: undefined })); RTS.list.push(n); RTS.sel = n.id; touch(); }
+  else if (act === 'type') { rt.type = b.dataset.v; if (rt.type === 'intervals' && !rt.steps.length) rt.steps = [{ label: 'Step 1', sec: 60, mph: 3, inc: 0 }]; touch(); }
+  else if (act === 'addstep') { const l = rt.steps[rt.steps.length - 1] || { mph: 3, inc: 0 }; if (rt.steps.length < 60) rt.steps.push({ label: '', sec: 60, mph: l.mph, inc: l.inc }); touch(); }
+  else if (act === 'dupstep') { if (rt.steps.length < 60) rt.steps.splice(i + 1, 0, JSON.parse(JSON.stringify(rt.steps[i]))); touch(); }
+  else if (act === 'delstep') { if (rt.steps.length > 1) rt.steps.splice(i, 1); else toast('Keep at least one step', true); touch(); }
+  else if (act === 'up') { if (i > 0) { [rt.steps[i - 1], rt.steps[i]] = [rt.steps[i], rt.steps[i - 1]]; touch(); } }
+  else if (act === 'down') { if (i < rt.steps.length - 1) { [rt.steps[i + 1], rt.steps[i]] = [rt.steps[i], rt.steps[i + 1]]; touch(); } }
+  else if (act === 'endstop') { rt.endStop = !rt.endStop; touch(); }
+  else if (act === 'preview') {
+    const plan = buildPlan(rt, (Math.random() * 4294967296) >>> 0); let t = 0; const lines = [];
+    plan.slice(0, 40).forEach((st) => { lines.push(`${fmtT(t).padStart(5)}  ${st.mph.toFixed(1)} mph  ${st.inc.toFixed(1)} %   ${st.sec}s  ${st.label}`); t += st.sec; });
+    if (plan.length > 40) lines.push(`… ${plan.length - 40} more steps`);
+    $('rePreview').textContent = lines.join('\n') + `\ntotal ${fmtT(planTotal(plan))}`;
+  }
+  else if (act === 'export') {
+    const txt = JSON.stringify(rt, null, 1); $('reJson').value = txt;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Routine copied'), () => toast('Select the text in the box and copy it', false, 4000));
+  }
+  else if (act === 'import') {
+    try {
+      const d = JSON.parse($('reJson').value);
+      const arr = Array.isArray(d) ? d : (d && Array.isArray(d.list) ? d.list : [d]);
+      let k = 0; arr.forEach((x) => { if (x && typeof x === 'object') { RTS.list.push(normalizeRoutine(Object.assign({}, x, { id: undefined }))); k++; } });
+      if (!k) throw new Error('nothing to import');
+      RTS.sel = RTS.list[RTS.list.length - 1].id; toast(`Imported ${k} routine${k > 1 ? 's' : ''}`); touch();
+    } catch (err) { toast(`Import failed: ${err.message}`, true, 5000); }
+  }
+  else if (act === 'startnow') { closeEditor(); routineBegin(); }
+});
+$('btnRoutineEdit').addEventListener('click', openEditor);
+$('btnReClose').addEventListener('click', closeEditor);
+$('btnRoutineStart').addEventListener('click', routineBegin);
+$('btnRPause').addEventListener('click', () => { if (R.state === 'running') routinePause('paused by you'); else routineResume(); });
+$('btnRSkip').addEventListener('click', routineSkip);
+$('btnREnd').addEventListener('click', () => routineAbort('ended by you'));
+window.__tr = { normalizeRoutine, buildPlan, routineSummary, R, RTS, TEMPLATES, fmtT };
 
 /* =====================================================================
  *  Wake lock
@@ -1192,6 +1709,8 @@ function render() {
   else if (cmd.inclSentAt && now() - cmd.inclSentAt < 8000) isub = `sent ${cmd.inclTarget.toFixed(1)} %`;
   $('inclSub').textContent = isub;
 
+  renderRoutine();
+
   // "no data" banner while connected but silent
   // only after the poll loop has been running a while: the first status packet takes ~0.5 s to arrive
   if (up && !fresh() && now() - sess.pollStart > 6000 && $('banner').hidden) {
@@ -1202,6 +1721,7 @@ function render() {
   }
 }
 setInterval(() => { render(); renderLog(); }, 250);
+setInterval(() => routineTick(), 250);
 
 /* =====================================================================
  *  Wire up UI
@@ -1216,7 +1736,7 @@ let stopPointerAt = 0;
 $('btnStop').addEventListener('pointerdown', (e) => { e.preventDefault(); stopPointerAt = now(); emergencyStop(); });
 $('btnStop').addEventListener('click', () => { if (now() - stopPointerAt > 700) emergencyStop(); });
 
-$('btnStart').addEventListener('click', openCountdown);
+$('btnStart').addEventListener('click', () => openCountdown());
 $('btnCancelStart').addEventListener('click', () => cancelCountdown('cancel button'));
 $('btnAll').addEventListener('click', () => {
   showAll = !showAll;

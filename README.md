@@ -37,6 +37,28 @@ or the connection will fail.
 6. **STOP** (always visible at the bottom) writes the treadmill's pause mode, the same as the console STOP, and checks that the belt state really leaves RUNNING. If the treadmill refuses, it falls back to slowing the belt to the 0.5 mph minimum and tells you so.
 7. If the link drops, tap **Reconnect** (retries the same device) or **Pick device**.
 
+## Routines (intervals and random)
+
+The **Routine** card (under the status bar) holds your saved routines. **EDIT / CHOOSE** opens the editor; **START ROUTINE** runs the selected one.
+
+- **Intervals:** an optional warm-up, a list of steps (seconds, speed, incline) repeated N times, and an optional cool-down.
+- **Random:** a bounded random walk. Every 30-75 s (you choose) speed and incline move by at most a set amount and bounce off the range edges, so the speed never jumps around wildly. The plan is generated up front from a seed (shown in the debug log), so a run can be reproduced.
+- Four templates are built in (walk/jog intervals, hill climb, pyramid, random walk). Edit them, duplicate them, or build your own. **PREVIEW PLAN** shows what a routine will do. **EXPORT / IMPORT** copies a routine as text so you can back it up or share it.
+- Every value is clamped to the app limits (0.5-10 mph, 0-10 %), and speed changes ramp at 0.5 mph per step (about one step per 1.2 s), so a big change takes a few seconds. A step's time includes its ramp.
+- If the belt is stopped, START ROUTINE first starts it (with the usual countdown), then begins. If the belt is already running there's a 3-second "routine starts in" countdown.
+- **At the end** the routine can stop the belt (pause, like STOP). Switch that off in the editor to leave it running.
+
+What a routine does when something goes wrong:
+
+| Situation | Result |
+|---|---|
+| You tap any speed or incline button | Routine **pauses** (RESUME continues it) |
+| You press STOP | Routine ends and the belt is paused |
+| Bluetooth drops, no data for 5 s, the belt stops, or speed/incline no longer match what was sent (changed on the console) | Routine **halts** with a red banner and an alarm beep. RESUME works once the belt is running and the link is back |
+| The page is suspended (iPad screen locked) | Routine halts |
+
+**Important:** a dropped Bluetooth link cannot stop the belt. The belt keeps running at its last speed (this was seen in testing), so stay on the belt side of the room, keep the safety key on, and never start a routine with speeds you couldn't handle if the app froze.
+
 The screen wake lock is requested so the iPad doesn't sleep mid-run. If Bluefy doesn't support it, set
 *iPad Settings → Display & Brightness → Auto-Lock → Never*.
 
@@ -57,10 +79,10 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 
 ## Known behaviour (from field logs)
 
-- A belt started from the console reports state 2. A belt started by the app's qz start sequence reports state 10 (0x0a) and a
-  counter that counts down from 180 once per second. What the treadmill does when that counter reaches zero has not been
-  observed yet, so watch the belt (safety key on) for the first few app-started runs longer than 3 minutes.
 - STOP works by writing Mode = 3 (pause). Speed 0 and the qz stop packet are rejected by the T6.5S.
+- When the belt is paused, START resumes it with one message (speed 1.0 mph + Mode = 2). The belt reports state 2 and runs normally (a 5+ minute run was logged).
+- From idle, START sends the qdomyos-zwift start sequence. The belt then reports state 10 and a counter that counts down from 180 once per second. What happens when it reaches zero has not been observed (the longest app-started run was about 20 s), so the first time you start from idle, watch the 3-minute mark. A routine will halt (and tell you) if the belt stops.
+- A dropped Bluetooth link does not stop the belt.
 
 ## Protocol notes (from qdomyos-zwift)
 
