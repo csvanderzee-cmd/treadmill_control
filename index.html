@@ -504,7 +504,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.6';
+const VERSION = '0.5.7';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1855,11 +1855,12 @@ function logHeader() {
 async function copyLog(short) {
   let lines = logBuf, note = '';
   if (short) {
-    // events only (no poll packets), last 600, plus the last 30 poll packets
-    const ev = logBuf.filter((e) => !e.poll).slice(-600);
-    const tail = logBuf.filter((e) => e.poll).slice(-30);
-    lines = ev.concat(tail).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-    note = `(SHORT: ${ev.length} events, no poll packets, plus last ${tail.length} polls; ${logBuf.length} lines buffered)\n`;
+    // events + sent commands (no RX), a sampled RX status line about every 30 s, and the last 20 RX
+    const rx = logBuf.filter((e) => e.dir === 'RX' && !e.poll);
+    const keep = new Set(logBuf.filter((e) => e.dir !== 'RX' && !e.poll).slice(-1500));
+    rx.forEach((e, i) => { if (i % 25 === 0 || i >= rx.length - 20) keep.add(e); });
+    lines = logBuf.filter((e) => keep.has(e));
+    note = `(SHORT: ${lines.length} of ${logBuf.length} lines: events and commands, sampled RX status)\n`;
   }
   const text = logHeader() + '\n' + note + lines.map(lineText).join('\n') + '\n';
   try {
