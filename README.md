@@ -9,6 +9,8 @@ A single-file web app (`index.html`, no build step) that reads and changes **spe
 the "Nordictrack T6.5S" profiles). It has been tested only against a simulated treadmill, not real hardware yet.
 That is what the debug log is for.
 
+**Phone and tablet:** the layout adapts. On a phone (checked at iPhone 14 size, 390 × 844) the header, routine card, **Speed | Incline** side by side, and the big red **STOP** all fit on one screen with no scrolling. In each panel the fine ±0.1 / ±0.5 buttons are on the top row and the coarse ones below. Speed is blue, incline is orange, routines and AI are purple, go is green and STOP is red. Landscape and iPad use the same compact layout.
+
 ## ⚠️ Safety first
 
 - **Keep the physical safety key clipped to you at all times.** It is your real emergency stop. The on-screen STOP

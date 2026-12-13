@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0b0e13">
+<meta name="theme-color" content="#14304f">
 <style>
   :root {
     --bg: #0b0e13;
@@ -247,6 +247,186 @@
   }
   #toast.show { opacity: 1; }
   #toast.bad { background: #6b1512ee; }
+
+  /* =====================================================================
+   *  COLOUR THEME: speed = blue, incline = orange, routines/AI = purple, go = green, STOP = red
+   * ===================================================================== */
+  :root { --speed: #4cc9f0; --incl: #ffa94d; --ai: #b79cff; }
+  body { background: radial-gradient(130% 55% at 50% -8%, #17335a 0%, #0d1424 45%, var(--bg) 100%) no-repeat, var(--bg); }
+  .top { background: linear-gradient(135deg, #14304f, #1d1a40); border-bottom-color: #2f4a7a; }
+  .tbtn { background: #22385a; border-color: #35527f; }
+  .tbtn.primary { background: linear-gradient(135deg, #0e8f84, #1a6fc4); border-color: #2bbfae; color: #fff; }
+  .tbtn[aria-pressed="true"] { background: #4b3a10; border-color: var(--warn); color: #ffe29a; }
+  .pill { background: #2c3a52; }
+  #btnStart { background: linear-gradient(180deg, #1d9150, #136b38); }
+
+  .panel { border-radius: 18px; }
+  #pSpeed { background: linear-gradient(165deg, #0f3250 0%, #121b28 78%); border-color: #1f6a93; border-top: 3px solid var(--speed); }
+  #pIncl { background: linear-gradient(165deg, #4a2c10 0%, #1d1812 78%); border-color: #a8691f; border-top: 3px solid var(--incl); }
+  #pSpeed .lbl { color: var(--speed); } #pIncl .lbl { color: var(--incl); }
+  #pSpeed .readout { color: #e9f9ff; text-shadow: 0 0 22px #4cc9f066; }
+  #pIncl .readout { color: #fff4e6; text-shadow: 0 0 22px #ffa94d66; }
+  #pSpeed .readout .u { color: var(--speed); } #pIncl .readout .u { color: var(--incl); }
+  #pSpeed .readout.stale, #pIncl .readout.stale { color: #5d6877; text-shadow: none; }
+  #pSpeed .sub { color: #8fdcf5; } #pIncl .sub { color: #ffcf99; }
+  .btn.minus { background: linear-gradient(180deg, #4a2230, #33192a); border-color: #9a3f55; color: #ffd6de; }
+  .btn.plus { background: linear-gradient(180deg, #15503c, #103a2e); border-color: #34a572; color: #d2ffe9; }
+  #pSpeed .btn.preset { background: linear-gradient(180deg, #15507a, #0f3a5a); border-color: #3590c2; }
+  #pSpeed .btn.preset small { color: #9fdcf5; }
+  #pIncl .btn.preset { background: linear-gradient(180deg, #6a3d10, #4d2c0c); border-color: #cf8326; }
+  #pIncl .btn.preset small { color: #ffd6a3; }
+  .btn:active { background-image: none; filter: brightness(1.45); }
+
+  .rcard { background: linear-gradient(135deg, #261d57 0%, #131a2b 70%); border-color: #5442a6; }
+  .rcard .sub { color: #cdbdff; }
+  .rbtn { background: #22385a; border-color: #35527f; }
+  #btnRoutineEdit { background: #234a73; border-color: #3f78b4; }
+  #btnAi { background: linear-gradient(135deg, #6a3fd0, #b04fd8); border-color: #c58cff; color: #fff; }
+  .rbtn.go { background: linear-gradient(180deg, #1d9150, #136b38); border-color: #35d17a; }
+  .rbtn.end { background: linear-gradient(180deg, #6a2020, #4a1a1a); }
+  .rbar { background: linear-gradient(135deg, #0f3a28 0%, #121b28 70%); }
+  .rbar.paused { background: linear-gradient(135deg, #4a3a0c 0%, #121b28 70%); }
+  .rprog { background: #0b1220; }
+  .rprog i { background: linear-gradient(90deg, var(--speed), #35d17a); }
+
+  .stopbar { background: linear-gradient(180deg, #1a1220, #12101a); border-top-color: #5a2030; }
+  #btnStop { background: linear-gradient(180deg, #f0263c, #c20019); }
+  #btnStop:active { background: linear-gradient(180deg, #ff4458, #e0102a); }
+
+  .re-head h2 { background: linear-gradient(90deg, var(--speed), var(--ai)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .re-sec { background: #141b2c; border-color: #2c3f66; }
+  .re-sec h3 { color: #9db3d9; }
+  .rbtn2 { background: #22385a; border-color: #35527f; }
+  .rbtn2.on { background: linear-gradient(135deg, #0e8f84, #1a6fc4); border-color: #2bbfae; }
+  .rbtn2.del { background: #4a1a1a; border-color: #8a3a3a; }
+  #reSummary { color: var(--speed); }
+  .ai-msg.user { background: linear-gradient(135deg, #3a56d4, #6a3fd0); }
+  .ai-msg.bot { background: #161d33; border-color: #34406e; }
+  .ai-draft { border-color: var(--ai); background: #1a1838; }
+  .ai-draft .ds { color: var(--ai); }
+  .ai-chip { background: #251f4d; border-color: #4a3d8f; }
+
+  /* =====================================================================
+   *  PHONE LAYOUT (iPhone 14: 390 x 844 pt; also any small landscape screen).
+   *  Everything fits on one screen: header, routine card, speed | incline side by side, STOP.
+   * ===================================================================== */
+  @media (max-width: 600px), (max-height: 520px) {
+    body { font-size: 15px; }
+    /* header: row 1 = status, belt, Connect; row 2 = show-all + screen */
+    .top { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 8px; align-items: center; padding: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); }
+    .spacer { display: none; }
+    .pill { min-height: 44px; padding: 4px 10px; font-size: 15px; white-space: nowrap; }
+    .pill.belt { font-size: 13px; letter-spacing: 0; }
+    #btnConnect { min-height: 44px; padding: 0 10px; font-size: 16px; border-radius: 12px; white-space: nowrap; }
+    #btnAll { grid-column: 1 / 3; min-height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; justify-self: start; }
+    #wake { grid-column: 3; text-align: right; font-size: 11px; line-height: 1.2; }
+
+    #scroll { padding: 8px 10px 10px; }
+    .banner { padding: 10px 12px; gap: 8px; margin-bottom: 8px; border-radius: 12px; }
+    .banner .msg { flex: 1 1 100%; font-size: 16px; }
+    .banner .msg small { font-size: 13px; }
+    .banner button { flex: 1 1 40%; min-height: 48px; padding: 0 12px; font-size: 17px; border-radius: 10px; }
+    .startrow { margin-bottom: 8px; }
+    #btnStart { min-height: 60px; font-size: 24px; border-radius: 14px; }
+    #btnStart small { font-size: 12px; }
+
+    /* routine card */
+    .rcard { padding: 10px 12px; gap: 8px; margin-bottom: 8px; border-radius: 16px; }
+    .rcard .info { flex: 1 1 100%; }
+    .rcard .rname { font-size: 20px; }
+    .rcard .sub { min-height: 0; margin: 0; font-size: 14px; }
+    .rcard .lbl { font-size: 12px; }
+    .rcard .rbtn { min-height: 46px; padding: 0 8px; font-size: 15px; border-radius: 12px; }
+    .rcard .xl { display: none; }
+    #btnRoutineStart { flex: 2 1 0; min-height: 52px; font-size: 16px; white-space: nowrap; }
+    #btnRoutineEdit, #btnAi { flex: 1 1 0; min-height: 52px; font-size: 16px; }
+    .rbar { padding: 10px 12px; margin-bottom: 8px; border-radius: 16px; }
+    .rb-title { font-size: 17px; } .rb-msg { font-size: 15px; } .rbar.halted .rb-msg { font-size: 17px; }
+    .rb-mid { gap: 14px; margin: 4px 0; }
+    .rb-big { font-size: 46px; } .rb-big.small { font-size: 30px; }
+    .rb-cap { font-size: 11px; }
+    .rb-tgt { flex: 1 1 100%; }
+    .rb-line { font-size: 16px; } .rb-line.dim { font-size: 14px; }
+    .rprog { margin: 6px 0 8px; height: 10px; }
+    .rb-btns { gap: 8px; }
+    .rb-btns .rbtn { flex: 1 1 28%; min-height: 48px; font-size: 14px; padding: 0 4px; }
+
+    /* speed | incline side by side */
+    main { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .panel { display: grid; grid-template-columns: auto 1fr; align-items: center; padding: 8px 8px 10px; border-radius: 16px; min-width: 0; }
+    .panel .lbl { grid-column: 1; grid-row: 1; font-size: 12px; }
+    .panel .sub { grid-column: 2; grid-row: 1; justify-self: end; min-height: 0; margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .panel .readout { grid-column: 1 / -1; grid-row: 2; font-size: 48px; margin: 0 0 2px; white-space: nowrap; }
+    .panel .row { grid-column: 1 / -1; gap: 6px; margin-top: 6px; }
+    .row.c4 { grid-template-columns: 1fr 1fr; grid-template-rows: 50px 50px; }
+    .row.c4 .btn { min-height: 0; height: 100%; font-size: 22px; padding: 2px; border-radius: 12px; }
+    .row.c4 .btn:nth-child(1) { grid-column: 1; grid-row: 2; }   /* coarse minus, bottom left */
+    .row.c4 .btn:nth-child(2) { grid-column: 1; grid-row: 1; }   /* fine minus, top left */
+    .row.c4 .btn:nth-child(3) { grid-column: 2; grid-row: 1; }   /* fine plus, top right */
+    .row.c4 .btn:nth-child(4) { grid-column: 2; grid-row: 2; }   /* coarse plus, bottom right */
+    .row.c3 { gap: 5px; }
+    .btn.preset { min-height: 46px; font-size: 18px; gap: 1px; padding: 2px; border-radius: 12px; }
+    .btn.preset small { font-size: 10px; }
+
+    /* STOP stays big and always visible */
+    .stopbar { padding: 6px 10px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+    #btnStop { height: clamp(78px, 11vh, 96px); font-size: 44px; letter-spacing: .12em; border-radius: 16px; }
+    #btnStop small { font-size: 10px; line-height: 1.15; letter-spacing: 0; padding: 0 6px; }
+    #toast { bottom: calc(120px + env(safe-area-inset-bottom)); font-size: 16px; padding: 10px 16px; }
+
+    /* start countdown */
+    #startOverlay { padding: 16px; gap: 10px; }
+    #startOverlay .big { font-size: clamp(96px, 24vh, 200px); }
+    #startOverlay .msg { font-size: 20px; }
+    #startOverlay .msg small { font-size: 15px; }
+    #btnCancelStart { min-height: 72px; font-size: 26px; border-radius: 16px; }
+
+    /* routine editor + AI chat */
+    #routineEditor { padding: 0 10px 24px; }
+    #aiPanel { padding: 0 10px; }
+    .re-head { gap: 8px; padding: 8px 0; padding-top: calc(8px + env(safe-area-inset-top)); }
+    .re-head h2 { font-size: 20px; }
+    .re-sec { padding: 10px 10px; margin: 8px 0; border-radius: 14px; }
+    .re-sec h3 { font-size: 13px; margin: 2px 0 6px; }
+    .re-row { gap: 8px; margin: 6px 0; }
+    .re-row > * { flex: 1 1 120px; }
+    .rl { font-size: 12px; flex: 1 1 90px; }
+    .rgrid3 { align-items: flex-end; gap: 8px; }
+    .rin, #routineEditor select, #routineEditor textarea { min-height: 46px; font-size: 17px; padding: 0 10px; border-radius: 10px; }
+    #routineEditor textarea { min-height: 100px; font-size: 12px; padding: 8px 10px; }
+    .rbtn2 { min-height: 48px; font-size: 15px; padding: 0 10px; border-radius: 12px; }
+    #aiPanel .re-head .rbtn2 { min-height: 40px; padding: 0 12px; }
+    .rstep { gap: 6px; margin-bottom: 8px; padding-bottom: 8px; }
+    .rstep .rn { width: 22px; }
+    .rstep .rin { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+    .rstep .rin.lab { flex: 1 1 calc(100% - 34px); }
+    .rstep .rbtn2 { min-width: 44px; min-height: 44px; padding: 0; }
+    .rsm { min-height: 22px; min-width: 44px; font-size: 14px; }
+    #reSummary { font-size: 17px; }
+    #rePreview { font-size: 12px; max-height: 200px; }
+    #aiSettings { max-height: 60%; }
+    #aiSettings select, #aiSettings .rin { width: 100%; }
+    .ai-note { font-size: 12px; }
+    .ai-msg { font-size: 16px; padding: 10px 12px; margin: 6px 0; }
+    .ai-msg.sys { font-size: 14px; }
+    .ai-chip { min-height: 44px; font-size: 15px; padding: 0 14px; border-radius: 22px; }
+    .ai-draft { padding: 10px 12px; border-radius: 14px; }
+    .ai-draft .dn { font-size: 20px; } .ai-draft .ds { font-size: 16px; } .ai-draft .dw { font-size: 13px; }
+    .ai-draft pre { font-size: 11.5px; max-height: 180px; }
+    .ai-draft .re-row .rbtn2 { min-height: 48px; font-size: 14px; }
+    .ai-input { padding: 8px 0 10px; gap: 8px; }
+    #aiText { min-height: 48px; font-size: 17px; padding: 8px 10px; }
+    #btnAiSend { flex: 0 0 92px; min-height: 48px; }
+
+    /* debug panel */
+    details#dbg { margin-top: 10px; }
+    details#dbg > summary { padding: 12px 14px; min-height: 48px; font-size: 16px; }
+    .dbgbody { padding: 0 10px 12px; }
+    .dbgrow label { flex: 1 1 100%; }
+    .dbgrow select { width: 100%; font-size: 15px; }
+    .dbgbtn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+    #logbox { height: 220px; }
+  }
 </style>
 </head>
 <body>
@@ -274,8 +454,8 @@
   <div id="routineCard" class="rcard">
     <div class="info"><div class="lbl">Routine</div><div id="rcName" class="rname">–</div><div id="rcSum" class="sub"></div></div>
     <button id="btnRoutineStart" class="rbtn go">▶ START ROUTINE</button>
-    <button id="btnRoutineEdit" class="rbtn">EDIT / CHOOSE</button>
-    <button id="btnAi" class="rbtn">✨ AI HIKE</button>
+    <button id="btnRoutineEdit" class="rbtn">EDIT<span class="xl"> / CHOOSE</span></button>
+    <button id="btnAi" class="rbtn">✨ AI<span class="xl"> HIKE</span></button>
   </div>
   <div id="routineBar" class="rbar" hidden>
     <div class="rb-top"><div id="rbTitle" class="rb-title"></div><div id="rbMsg" class="rb-msg"></div></div>
@@ -544,7 +724,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
