@@ -109,6 +109,8 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 
 ## Hosting on GitHub Pages
 
+**Still seeing an old version after an update?** Check the version line at the top of the page. `?v=N` only bypasses your *browser* cache, so if the number is still old, the new code probably isn't published yet. Look at the repo's **Actions** tab: the latest *pages build and deployment* run must be green. Pushing again while a deploy is still running cancels it, and GitHub's deploy step occasionally hangs or fails. Use *Re-run all jobs* on the failed run, wait for it to finish, then reload with a new `?v=` number.
+
 Settings → Pages → *Deploy from a branch* → branch + `/ (root)` → Save. The site is at
 `https://<user>.github.io/<repo>/` within a minute or two. Web Bluetooth needs HTTPS, which Pages provides.
 
