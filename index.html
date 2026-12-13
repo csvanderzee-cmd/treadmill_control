@@ -199,6 +199,33 @@
   #reSummary { font-size: 20px; font-weight: 700; color: var(--accent); margin: 6px 0; }
   #rePreview { font: 14px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: #c9d4e0; max-height: 240px; overflow: auto; }
 
+  /* ---------- AI hike chat ---------- */
+  #aiPanel { position: fixed; left: 0; right: 0; top: 0; z-index: 31; background: var(--bg); display: flex; flex-direction: column; padding: 0 14px; }
+  #aiPanel[hidden] { display: none; }
+  #aiPanel, #aiPanel * { -webkit-user-select: text; user-select: text; }
+  #aiPanel .re-head { flex: none; }
+  #aiPanel .re-head .rbtn2 { min-height: 64px; }
+  #aiSettings { flex: none; max-height: 55%; overflow-y: auto; }
+  #aiSettings select, #aiSettings .rin { margin: 6px 0; }
+  .ai-note { color: var(--muted); font-size: 15px; margin: 4px 0 8px; }
+  #aiScroll { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 0; min-height: 0; }
+  .ai-msg { max-width: 94%; margin: 8px 0; padding: 12px 14px; border-radius: 16px; font-size: 20px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ai-msg.user { margin-left: auto; background: #0d6b61; }
+  .ai-msg.bot { background: var(--panel); border: 1px solid var(--line); }
+  .ai-msg.sys { color: var(--muted); font-size: 17px; padding: 4px 4px; }
+  .ai-msg.err { background: #4a1a1a; border: 1px solid #8a3a3a; }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .ai-chip { min-height: 52px; border-radius: 26px; border: 1px solid var(--line); background: var(--btn); font-size: 17px; padding: 0 16px; text-align: left; }
+  .ai-draft { background: var(--panel-2); border: 2px solid var(--accent); border-radius: 16px; padding: 12px 14px; margin: 10px 0; }
+  .ai-draft .dn { font-size: 24px; font-weight: 800; }
+  .ai-draft .ds { color: var(--accent); font-size: 19px; font-weight: 700; margin: 2px 0 6px; }
+  .ai-draft .dw { color: var(--warn); font-size: 16px; margin: 4px 0; }
+  .ai-draft pre { margin: 6px 0; font: 14px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: #c9d4e0; max-height: 220px; overflow: auto; }
+  .ai-draft .re-row .rbtn2 { min-height: 64px; font-size: 19px; }
+  .ai-input { flex: none; display: flex; gap: 10px; padding: 10px 0 14px; border-top: 1px solid var(--line); }
+  #aiText { flex: 1 1 auto; min-height: 64px; max-height: 150px; resize: none; border-radius: 12px; border: 1px solid var(--line); background: var(--btn); color: var(--text); font: 20px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 10px 12px; }
+  #btnAiSend { flex: 0 0 120px; min-height: 64px; }
+
   /* ---------- STOP ---------- */
   .stopbar {
     flex: none; padding: 8px 14px; padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -248,6 +275,7 @@
     <div class="info"><div class="lbl">Routine</div><div id="rcName" class="rname">–</div><div id="rcSum" class="sub"></div></div>
     <button id="btnRoutineStart" class="rbtn go">▶ START ROUTINE</button>
     <button id="btnRoutineEdit" class="rbtn">EDIT / CHOOSE</button>
+    <button id="btnAi" class="rbtn">✨ AI HIKE</button>
   </div>
   <div id="routineBar" class="rbar" hidden>
     <div class="rb-top"><div id="rbTitle" class="rb-title"></div><div id="rbMsg" class="rb-msg"></div></div>
@@ -377,6 +405,18 @@
   <div class="re-head"><h2>Routines</h2><button id="btnReClose" class="rbtn2 on">DONE</button></div>
   <div id="reBody"></div>
 </div>
+<div id="aiPanel" hidden>
+  <div class="re-head"><h2>Hike chat</h2><button id="btnAiNew" class="rbtn2">NEW</button><button id="btnAiSet" class="rbtn2">KEY</button><button id="btnAiClose" class="rbtn2 on">DONE</button></div>
+  <div id="aiSettings" class="re-sec" hidden>
+    <h3>Claude API key</h3>
+    <div class="ai-note">Get a key at console.anthropic.com (API billing is separate from a Claude chat subscription). The key is stored only in this browser on this device and is sent only to api.anthropic.com. Use a dedicated key with a low spend limit.</div>
+    <input id="aiKey" class="rin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-ant-...">
+    <select id="aiModel"></select>
+    <div class="re-row"><button id="btnAiSave" class="rbtn2 on">SAVE</button><button id="btnAiForget" class="rbtn2 del">REMOVE KEY</button></div>
+  </div>
+  <div id="aiScroll"></div>
+  <div class="ai-input"><textarea id="aiText" rows="2" placeholder="Describe the hike you want…"></textarea><button id="btnAiSend" class="rbtn2 on">SEND</button></div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -504,7 +544,7 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.5.7';
+const VERSION = '0.6.0';
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -1599,6 +1639,7 @@ function editorHtml() {
         <div class="rgrid3">${field('change every, min s', 'rnd.chgMin', q.chgMin, { min: 10, max: 600, step: 5 })}${field('change every, max s', 'rnd.chgMax', q.chgMax, { min: 10, max: 600, step: 5 })}${field('random part lasts (s)', 'rnd.totalSec', q.totalSec, { min: 60, max: 14400, step: 30 })}</div></div>`;
   return `
     <div class="re-sec"><h3>Routine</h3>
+      <div class="re-row"><button class="rbtn2" data-act="ai">✨ BUILD A HIKE WITH CLAUDE</button></div>
       <div class="re-row"><select id="reSelect">${opts}</select></div>
       <div class="re-row"><button class="rbtn2" data-act="new">NEW</button><button class="rbtn2" data-act="dup">DUPLICATE</button><button class="rbtn2 del" data-act="del" id="reDel">DELETE</button></div>
       <div class="re-row"><select id="reTemplate">${tpls}</select><button class="rbtn2" data-act="addtpl">ADD TEMPLATE</button></div>
@@ -1688,6 +1729,7 @@ $('reBody').addEventListener('click', (e) => {
     } catch (err) { toast(`Import failed: ${err.message}`, true, 5000); }
   }
   else if (act === 'startnow') { closeEditor(); routineBegin(); }
+  else if (act === 'ai') { closeEditor(); openAi(); }
 });
 $('btnRoutineEdit').addEventListener('click', openEditor);
 $('btnReClose').addEventListener('click', closeEditor);
@@ -1701,6 +1743,200 @@ $('btnREnd').addEventListener('click', () => {
   if (R.state === 'running' || R.state === 'paused' || R.state === 'halted') emergencyStop('END ROUTINE');
   else routineAbort('ended by you');
 });
+/* =====================================================================
+ *  AI hike chat (Claude API, called straight from the browser with the user's own key)
+ *  Claude can only DRAFT a routine through one tool. Every draft goes through normalizeRoutine (the same limits as the
+ *  editor), is shown as a preview, and is added only when the user taps ADD. Claude never starts or controls the belt.
+ *  The API key lives in localStorage on this device and is never logged.
+ * ===================================================================== */
+const AI_KEY = 'treadmill-remote-ai-v1';
+const AI_MODELS = [['claude-sonnet-5-5', 'Sonnet 5.5 (recommended)'], ['claude-opus-5-5', 'Opus 5.5 (slower)'], ['claude-haiku-5-5', 'Haiku 5.5 (fastest)']];
+const ai = { key: '', model: AI_MODELS[0][0], msgs: [], pending: [], busy: false, ctl: null };
+try { const d = JSON.parse(localStorage.getItem(AI_KEY) || '{}'); if (typeof d.key === 'string') ai.key = d.key; if (AI_MODELS.some((m) => m[0] === d.model)) ai.model = d.model; } catch (e) { /* ignore */ }
+const aiSave = () => { try { localStorage.setItem(AI_KEY, JSON.stringify({ key: ai.key, model: ai.model })); } catch (e) { /* ignore */ } };
+
+const AI_SYSTEM = [
+  'You help the user design routines for a NordicTrack T6.5S treadmill remote-control app. The user is walking or hiking on a treadmill, usually indoors. You can only DRAFT a routine with the create_routine tool. The user reviews the draft, adds it, and starts it themselves. You cannot start, stop or control the treadmill, so never claim to.',
+  '',
+  'App limits (anything outside is clamped by the app): speed 0.5-10 mph in 0.1 steps; incline 0-10 % in 0.5 steps (the treadmill cannot decline, so model downhill sections as low incline or an easier recovery); interval step length 5-3600 s in multiples of 5; at most 60 steps per routine, and "repeat" repeats the whole step list up to 50 times; warm-up and cool-down are 0-1800 s.',
+  'Two routine types: "intervals" (an explicit list of steps, repeated "repeat" times) and "random" (a bounded random walk generated fresh every run: speed stays within minMph-maxMph, incline within minInc-maxInc, a new target every chgMin-chgMax seconds, each change at most stepMph / stepInc; totalSec is the length of the random part only, not counting warm-up or cool-down). Use "random" only when the user wants a different plan every time; otherwise use "intervals" so the plan is exactly what they described.',
+  '',
+  'Safety and style rules:',
+  '- Default to walking and hiking speeds (about 2.5-4.0 mph). Stay under 6.0 mph unless the user explicitly asks for jogging or running.',
+  '- Include a warm-up and a cool-down (2-5 minutes at an easy 2.5-3.0 mph, 0-1 % incline) unless the user says otherwise.',
+  '- Avoid abrupt jumps: between consecutive steps change speed by at most 0.5 mph and incline by at most 3 % unless the user asks for hard intervals. Use more, shorter steps to ramp smoothly rather than big jumps.',
+  '- Make the total length match what the user asks for. Add up the seconds before you call the tool. A 90-minute routine means warm-up + steps + cool-down = 5400 s.',
+  '- Ask at most one short clarifying question, and only if a key detail (length, pace, how steep) is truly missing. Otherwise draft right away and say what you assumed.',
+  '- Name the routine in 40 characters or fewer, with short step labels (24 characters or fewer).',
+  '- After calling the tool, reply in 2-4 short sentences: the shape of the hike (for example climbs, plateaus, recovery) and the key numbers. The user sees the plan preview themselves, so do not list every step. Remind them to keep the safety key clipped on only if they ask for something strenuous.',
+  '- If the user asks for something that would be unsafe or outside the limits (for example a decline or a speed above 10 mph), say what you did instead.',
+].join('\n');
+
+const aiSeg = (what) => ({ type: 'object', description: what, properties: { sec: { type: 'number', description: 'seconds, 0 = skip' }, mph: { type: 'number' }, inc: { type: 'number', description: 'incline %' } }, required: ['sec', 'mph', 'inc'] });
+const AI_TOOL = {
+  name: 'create_routine',
+  description: 'Draft a treadmill routine for the user to review. It is shown as a preview card; nothing starts until the user adds it and presses start. Call once per draft; to revise, call again with the complete new routine.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Routine name, 40 characters or fewer' },
+      type: { type: 'string', enum: ['intervals', 'random'] },
+      warmup: aiSeg('Warm-up segment before the main part'),
+      cooldown: aiSeg('Cool-down segment after the main part'),
+      steps: { type: 'array', description: 'For type "intervals": the ordered steps (max 60)', items: { type: 'object', properties: { label: { type: 'string', description: '24 characters or fewer' }, sec: { type: 'number', description: 'multiple of 5, 5-3600' }, mph: { type: 'number' }, inc: { type: 'number', description: 'incline %, 0-10 in 0.5 steps' } }, required: ['label', 'sec', 'mph', 'inc'] } },
+      repeat: { type: 'integer', description: 'For "intervals": how many times to repeat the whole steps list (1-50). Default 1.' },
+      rnd: { type: 'object', description: 'For type "random": the random-walk bounds', properties: { minMph: { type: 'number' }, maxMph: { type: 'number' }, stepMph: { type: 'number', description: 'max speed change per change, 0.1-2' }, minInc: { type: 'number' }, maxInc: { type: 'number' }, stepInc: { type: 'number', description: 'max incline change per change, 0.5-5' }, chgMin: { type: 'number', description: 'min seconds between changes, 10-600' }, chgMax: { type: 'number', description: 'max seconds between changes, 10-600' }, totalSec: { type: 'number', description: 'length of the random part in seconds' } } },
+    },
+    required: ['name', 'type'],
+  },
+};
+const AI_CHIPS = ['A 90-minute hike with three big climbs and easy recovery between them', 'Random 60-minute hike, 3.0-3.5 mph, incline up to 8 %', '45 minutes steady uphill walk, building from 2 % to 8 %', 'Gentle 30-minute walk with a few short steep bursts'];
+
+function aiEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function aiMsg(kind, text) {
+  const m = aiEl('div', 'ai-msg ' + kind, text);
+  const box = $('aiScroll'); box.appendChild(m); box.scrollTop = box.scrollHeight;
+  return m;
+}
+function aiEmpty() {
+  const box = $('aiScroll'); box.textContent = '';
+  aiMsg('sys', 'Tell me about the hike you want: how long, how fast, how hilly. I will draft a routine you can look over first. Nothing starts until you add it and press START ROUTINE.');
+  const chips = aiEl('div', 'ai-chips');
+  AI_CHIPS.forEach((c) => { const b = aiEl('button', 'ai-chip', c); b.addEventListener('click', () => { $('aiText').value = c; $('aiText').focus(); }); chips.appendChild(b); });
+  box.appendChild(chips);
+}
+function aiSetBusy(b) { ai.busy = b; $('btnAiSend').textContent = b ? 'CANCEL' : 'SEND'; $('btnAiSend').classList.toggle('del', b); $('btnAiSend').classList.toggle('on', !b); }
+function aiShowSettings(show) {
+  const s = $('aiSettings'); s.hidden = !show;
+  if (show) { $('aiKey').value = ai.key; }
+}
+function openAi() {
+  if (routineActive()) { toast('End the running routine first', true); return; }
+  $('aiPanel').style.bottom = ($('stopbar').offsetHeight || 140) + 'px';
+  $('aiPanel').hidden = false;
+  if (!$('aiScroll').childNodes.length) aiEmpty();
+  if (!$('aiModel').options.length) AI_MODELS.forEach((m) => { const o = aiEl('option', '', m[1]); o.value = m[0]; $('aiModel').appendChild(o); });
+  $('aiModel').value = ai.model;
+  aiShowSettings(!ai.key);
+}
+function closeAi() { $('aiPanel').hidden = true; if (ai.busy && ai.ctl) ai.ctl.abort(); renderRoutine(); }
+
+// number of values Claude gave that the app rounded or limited (compared with what normalizeRoutine kept)
+function aiAdjusted(inp, rt) {
+  let n = 0;
+  const d = (a, b) => { const x = parseFloat(a); if (isFinite(x) && Math.abs(x - b) > 1e-6) n++; };
+  ['warmup', 'cooldown'].forEach((k) => { const s = inp[k]; if (s && typeof s === 'object') { d(s.sec, rt[k].sec); d(s.mph, rt[k].mph); d(s.inc, rt[k].inc); } });
+  if (rt.type === 'intervals' && Array.isArray(inp.steps)) {
+    inp.steps.slice(0, 60).forEach((s, i) => { if (s && typeof s === 'object' && rt.steps[i]) { d(s.sec, rt.steps[i].sec); d(s.mph, rt.steps[i].mph); d(s.inc, rt.steps[i].inc); } });
+    if (inp.steps.length > 60) n += inp.steps.length - 60;
+  }
+  if (rt.type === 'random' && inp.rnd && typeof inp.rnd === 'object') ['minMph', 'maxMph', 'minInc', 'maxInc', 'chgMin', 'chgMax', 'stepMph', 'stepInc', 'totalSec'].forEach((k) => d(inp.rnd[k], rt.rnd[k]));
+  return n;
+}
+function aiAddDraft(rt, edit) {
+  const n = normalizeRoutine(Object.assign(JSON.parse(JSON.stringify(rt)), { id: undefined }));
+  RTS.list.push(n); RTS.sel = n.id; saveRoutines(); renderRoutine();
+  toast(`Added "${n.name}" and selected it`);
+  if (edit) { closeAi(); openEditor(); }
+  return n;
+}
+// builds the preview card for one tool call and returns the text that goes back to Claude as the tool result
+function aiDraft(inp) {
+  inp = inp && typeof inp === 'object' ? inp : {};
+  const rt = normalizeRoutine(Object.assign({}, inp, { id: undefined }));
+  const plan = buildPlan(rt, (Math.random() * 4294967296) >>> 0);
+  const total = planTotal(plan), sum = routineSummary(rt), adj = aiAdjusted(inp, rt);
+  const card = aiEl('div', 'ai-draft');
+  card.appendChild(aiEl('div', 'dn', rt.name));
+  card.appendChild(aiEl('div', 'ds', sum));
+  const maxMph = Math.max(...plan.map((s) => s.mph), 0), warns = [];
+  if (!plan.length) warns.push('This draft has no steps.');
+  if (maxMph >= 6) warns.push(`Includes speeds up to ${maxMph.toFixed(1)} mph.`);
+  if (rt.type === 'random') warns.push('Random routine: a new plan is generated each time you start it. The preview below is just one example.');
+  if (adj) warns.push(`${adj} value${adj > 1 ? 's were' : ' was'} rounded or limited to the app's limits.`);
+  warns.forEach((w) => card.appendChild(aiEl('div', 'dw', w)));
+  let t = 0; const lines = [];
+  plan.slice(0, 16).forEach((st) => { lines.push(`${fmtT(t).padStart(5)}  ${st.mph.toFixed(1)} mph  ${st.inc.toFixed(1)} %  ${fmtT(st.sec)}  ${st.label}`); t += st.sec; });
+  if (plan.length > 16) lines.push(`… ${plan.length - 16} more steps`);
+  lines.push(`total ${fmtT(total)}`);
+  card.appendChild(aiEl('pre', '', lines.join('\n')));
+  const row = aiEl('div', 're-row');
+  const bAdd = aiEl('button', 'rbtn2 on', 'ADD TO MY ROUTINES'), bEdit = aiEl('button', 'rbtn2', 'ADD + EDIT');
+  const done = (b) => { bAdd.disabled = bEdit.disabled = true; b.textContent = 'ADDED ✓'; };
+  bAdd.addEventListener('click', () => { if (routineActive()) { toast('End the running routine first', true); return; } aiAddDraft(rt, false); done(bAdd); });
+  bEdit.addEventListener('click', () => { if (routineActive()) { toast('End the running routine first', true); return; } done(bEdit); aiAddDraft(rt, true); });
+  row.appendChild(bAdd); row.appendChild(bEdit); card.appendChild(row);
+  const box = $('aiScroll'); box.appendChild(card); box.scrollTop = box.scrollHeight;
+  return `Draft shown to the user (nothing started, not yet added). ${sum}; total ${fmtT(total)}.` + (adj ? ` The app rounded or limited ${adj} value(s) to its limits.` : '');
+}
+
+async function aiSend() {
+  if (ai.busy) { if (ai.ctl) ai.ctl.abort(); return; }
+  const text = $('aiText').value.trim();
+  if (!text) return;
+  if (!ai.key) { aiShowSettings(true); toast('Add your Claude API key first', true); return; }
+  const content = ai.pending.map((p) => ({ type: 'tool_result', tool_use_id: p.id, content: p.text, is_error: !!p.err })).concat([{ type: 'text', text }]);
+  ai.msgs.push({ role: 'user', content });
+  const bubble = aiMsg('user', text); $('aiText').value = '';
+  const wait = aiMsg('sys', 'Claude is thinking…');
+  aiSetBusy(true);
+  ai.ctl = new AbortController();
+  const timer = setTimeout(() => ai.ctl.abort(), 120000);
+  let ok = false;
+  try {
+    log('EVT', `AI request: ${ai.model}, ${ai.msgs.length} messages`);
+    let res;
+    try {
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: ai.ctl.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': ai.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: ai.model, max_tokens: 8000, system: AI_SYSTEM, tools: [AI_TOOL], messages: ai.msgs }),
+      });
+    } catch (e) {
+      throw new Error(e && e.name === 'AbortError' ? 'Cancelled or timed out.' : 'Could not reach api.anthropic.com. Check your connection.');
+    }
+    if (!res.ok) {
+      let m = ''; try { const j = await res.json(); m = j && j.error && j.error.message; } catch (e) { /* ignore */ }
+      const why = res.status === 401 ? 'The API key was rejected. Check it under KEY.' : res.status === 429 ? 'Rate limited. Wait a moment and try again.' : res.status === 529 || res.status >= 500 ? 'Claude is overloaded or down. Try again shortly.' : `Request failed (${res.status}).`;
+      throw new Error(`${why}${m && res.status !== 401 ? ' ' + m : ''}`);
+    }
+    const data = await res.json();
+    const blocks = (Array.isArray(data.content) ? data.content : []).filter((b) => b && (b.type === 'text' || b.type === 'tool_use'));
+    log('EVT', `AI reply: stop=${data.stop_reason}, ${data.usage ? data.usage.input_tokens + ' in / ' + data.usage.output_tokens + ' out' : 'no usage'}`);
+    if (data.stop_reason === 'max_tokens') throw new Error('The reply was cut off because it was too long. Ask for a simpler or shorter plan.');
+    if (!blocks.length) throw new Error(data.stop_reason === 'refusal' ? 'Claude declined that request. Try rephrasing.' : 'Claude sent an empty reply. Try again.');
+    wait.remove();
+    const pending = [];
+    ai.msgs.push({ role: 'assistant', content: blocks.map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: 'tool_use', id: b.id, name: b.name, input: b.input })) });
+    blocks.forEach((b) => {
+      if (b.type === 'text') { if (b.text && b.text.trim()) aiMsg('bot', b.text.trim()); }
+      else if (b.name === 'create_routine') { try { pending.push({ id: b.id, text: aiDraft(b.input) }); } catch (e) { pending.push({ id: b.id, text: 'The app could not read that routine: ' + e.message, err: true }); aiMsg('err', 'Could not read the routine Claude drafted. Ask it to try again.'); } }
+      else pending.push({ id: b.id, text: 'Unknown tool.', err: true });
+    });
+    ai.pending = pending; ok = true;
+  } catch (e) {
+    ai.msgs.pop(); bubble.remove();                 // roll back so the history stays valid and the text can be re-sent
+    $('aiText').value = text;
+    wait.remove(); aiMsg('err', e.message);
+    log('WARN', `AI error: ${e.message}`);
+  } finally {
+    clearTimeout(timer); aiSetBusy(false); ai.ctl = null;
+    if (!ok) $('aiText').focus();
+  }
+}
+$('btnAi').addEventListener('click', openAi);
+$('btnAiClose').addEventListener('click', closeAi);
+$('btnAiSend').addEventListener('click', aiSend);
+$('aiText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); aiSend(); } });
+$('btnAiSet').addEventListener('click', () => aiShowSettings($('aiSettings').hidden));
+$('btnAiNew').addEventListener('click', () => { if (ai.busy && ai.ctl) ai.ctl.abort(); ai.msgs = []; ai.pending = []; aiEmpty(); });
+$('btnAiSave').addEventListener('click', () => {
+  ai.key = $('aiKey').value.trim(); ai.model = $('aiModel').value; aiSave();
+  if (ai.key) { aiShowSettings(false); toast('Saved on this device'); } else toast('Key cleared', true);
+});
+$('btnAiForget').addEventListener('click', () => { ai.key = ''; $('aiKey').value = ''; aiSave(); toast('Key removed from this device'); });
+$('aiModel').addEventListener('change', () => { ai.model = $('aiModel').value; aiSave(); });
+
 window.__tr = { S, normalizeRoutine, buildPlan, routineSummary, R, RTS, TEMPLATES, fmtT };
 
 /* =====================================================================

@@ -63,6 +63,15 @@ What a routine does when something goes wrong:
 The screen wake lock is requested so the iPad doesn't sleep mid-run. If Bluefy doesn't support it, set
 *iPad Settings → Display & Brightness → Auto-Lock → Never*.
 
+## AI hike chat (Claude API)
+
+Tap **✨ AI HIKE** on the Routine card (or **BUILD A HIKE WITH CLAUDE** in the editor) and describe the hike you want ("90 minutes, three big climbs, easy recovery between"). Claude drafts a routine, and you see a preview card with the summary and the first steps. **ADD TO MY ROUTINES** saves and selects it; **ADD + EDIT** also opens the editor. Ask follow-ups ("make the climbs shorter") and it drafts a revised version. Nothing starts until you press **START ROUTINE** as usual.
+
+- **Setup:** you need your own Claude API key from console.anthropic.com. API billing is separate from a Claude chat subscription. Tap **KEY**, paste it, pick a model, **SAVE**. The key is stored only in this browser on this device (localStorage), sent only to `api.anthropic.com`, and never written to the debug log. Use a dedicated key with a low spend limit. Anyone who can open this page in your browser profile can use the key, so don't save it on a shared device.
+- **Claude can only draft.** It has one tool that creates a routine. It cannot start, stop or control the belt. Every draft goes through the same limits as the editor (0.5-10 mph, 0-10 %), and the card tells you when values were rounded or limited, when a draft reaches 6 mph or more, and when a routine is random (a new plan each run, so the preview is only an example).
+- **What is sent:** your chat messages and a fixed system prompt that describes the app's limits. No device ids, logs or saved routines are sent. Chat history lives in memory only (**NEW** clears it, reloading the page clears it).
+- Review the preview before you add it. Claude can misjudge a total length or a pace, and it knows nothing about your fitness.
+
 ## If it doesn't work: debug panel
 
 Open **Debug panel** at the bottom. It logs every packet sent (`TX`) and received (`RX`) as hex with timestamps.
@@ -79,6 +88,8 @@ Tap **Copy Log** and paste it into the chat. Things you can change there:
 | **Allow commands while belt reads 0** | Off by default. Can start a stopped belt. Leave off unless asked. |
 
 ## Known behaviour (from field logs)
+
+- **Copy Short** (debug panel) copies a compact log: events and commands only, with the status stream sampled about every 30 s. Use it instead of Copy Log after a long run.
 
 - STOP works by writing Mode = 3 (pause). Speed 0 and the qz stop packet are rejected by the T6.5S.
 - When the belt is paused, START resumes it with one message (speed 1.0 mph + Mode = 2). The belt reports state 2 and runs normally (a 5+ minute run was logged).
