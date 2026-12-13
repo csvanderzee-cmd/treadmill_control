@@ -73,6 +73,7 @@
   #startOverlay .msg small { display: block; font-weight: 400; font-size: 18px; color: var(--muted); margin-top: 8px; }
   #btnCancelStart { min-height: 96px; width: min(560px, 90vw); border-radius: 18px; border: 2px solid #fff6; background: #2b3544; color: #fff; font-size: 34px; font-weight: 800; }
   .spacer { flex: 1; }
+  .ver { flex: 1 0 100%; grid-column: 1 / -1; font-size: 11px; line-height: 1; color: #9db3d9; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
   .tag { color: var(--muted); font-size: 14px; }
   .tbtn {
     min-height: 80px; padding: 0 24px; border-radius: 14px; border: 1px solid var(--line);
@@ -432,6 +433,7 @@
 <body>
 
 <header class="top">
+  <div id="ver" class="ver"></div>
   <div id="pill" class="pill">Disconnected</div>
   <div id="belt" class="pill belt" title="Belt state reported by the treadmill">BELT: –</div>
   <button id="btnConnect" class="tbtn primary">Connect</button>
@@ -573,7 +575,7 @@
 </div>
 
 <div class="stopbar" id="stopbar">
-  <button id="btnStop">STOP<small id="stopSub"></small></button>
+  <button id="btnStop">STOP</button>
 </div>
 <div id="startOverlay" hidden>
   <div class="msg" id="startTitle">Belt starting in</div>
@@ -724,7 +726,8 @@ const PROTO = {
   ]
 };
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
+document.getElementById('ver').textContent = `Treadmill Remote v${VERSION}`;
 const KMH_PER_MPH = 1.609344;
 const MIN_MPH = 0.5, MAX_MPH = 10;
 const MIN_INC = 0, MAX_INC = 10;
@@ -2235,9 +2238,7 @@ $('cfgStart').value = cfg.startMode;
 $('cfgCountdown').value = clamp(parseInt(cfg.startCountdown, 10) || 5, 3, 10);
 $('cfgStart').addEventListener('change', (e) => { cfg.startMode = e.target.value; saveCfg(); log('EVT', `START method -> ${cfg.startMode}`); });
 $('cfgCountdown').addEventListener('change', (e) => { cfg.startCountdown = clamp(parseInt(e.target.value, 10) || 5, 3, 10); e.target.value = cfg.startCountdown; saveCfg(); });
-const syncStopSub = () => { $('stopSub').textContent = STOP_SUB[cfg.stopMode]; };
-syncStopSub();
-$('cfgStop').addEventListener('change', (e) => { cfg.stopMode = e.target.value; saveCfg(); syncStopSub(); log('EVT', `STOP method -> ${cfg.stopMode}`); });
+$('cfgStop').addEventListener('change', (e) => { cfg.stopMode = e.target.value; saveCfg(); log('EVT', `STOP method -> ${cfg.stopMode}`); });
 function syncAllowZero() {
   $('cfgAllowZero').setAttribute('aria-pressed', String(cfg.allowZero));
   $('cfgAllowZero').textContent = `Allow speed commands while belt reads 0: ${cfg.allowZero ? 'ON' : 'OFF'}`;
